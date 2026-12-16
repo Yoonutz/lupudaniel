@@ -45,21 +45,21 @@ async function ga4(token, days) {
   const rt = await gpost(token, `https://analyticsdata.googleapis.com/v1beta/properties/${GA4_PROPERTY}:runRealtimeReport`, { metrics: [{ name: "activeUsers" }] }).catch(() => null);
   const now30 = Number(rt?.rows?.[0]?.metricValues?.[0]?.value || 0);
   const pick = (i) => {
-    const row = (tot.rows || []).find((x) => (x.dimensionValues || [])[0]?.value === `date_range_${i}`) || (i === 0 && !(tot.rows || [])[0]?.dimensionValues ? (tot.rows || [])[0] : null);
+    const row = (tot.rows || []).find((x2) => (x2.dimensionValues || [])[0]?.value === `date_range_${i}`) || (i === 0 && !(tot.rows || [])[0]?.dimensionValues ? (tot.rows || [])[0] : null);
     const v = (k) => Number(row?.metricValues?.[k]?.value || 0);
     return { users: v(0), sessions: v(1), views: v(2), duration: Math.round(v(3)) };
   };
   const byDay = {};
-  (daily.rows || []).forEach((x) => {
-    const d = x.dimensionValues[0].value;
-    byDay[`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`] = { users: +x.metricValues[0].value, sessions: +x.metricValues[1].value };
+  (daily.rows || []).forEach((x2) => {
+    const d = x2.dimensionValues[0].value;
+    byDay[`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`] = { users: +x2.metricValues[0].value, sessions: +x2.metricValues[1].value };
   });
   const dailyRows = [];
   for (let i = days - 1; i >= 0; i--) {
     const k = roDate(i);
     dailyRows.push({ key: k, users: byDay[k]?.users || 0, sessions: byDay[k]?.sessions || 0 });
   }
-  const list2 = (rep, metric) => (rep.rows || []).map((x) => ({ key: x.dimensionValues[0].value, [metric]: +x.metricValues[0].value }));
+  const list2 = (rep, metric) => (rep.rows || []).map((x2) => ({ key: x2.dimensionValues[0].value, [metric]: +x2.metricValues[0].value }));
   return { now30, total: pick(0), prev: pick(1), daily: dailyRows, sources: list2(src, "sessions"), pages: list2(pages, "views") };
 }
 async function gsc(token, days) {
@@ -72,12 +72,12 @@ async function gsc(token, days) {
     gpost(token, url2, body(["date"], days))
   ]);
   const t2 = (tot.rows || [])[0] || {};
-  const row = (x) => ({ key: x.keys[0], clicks: x.clicks, impressions: x.impressions, position: Math.round(x.position * 10) / 10 });
+  const row = (x2) => ({ key: x2.keys[0], clicks: x2.clicks, impressions: x2.impressions, position: Math.round(x2.position * 10) / 10 });
   return {
     total: { clicks: t2.clicks || 0, impressions: t2.impressions || 0, ctr: t2.ctr || 0, position: t2.position ? Math.round(t2.position * 10) / 10 : null },
     queries: (queries.rows || []).map(row),
     pages: (pages.rows || []).map(row),
-    lastDay: (daily.rows || []).map((x) => x.keys[0]).sort().pop() || null
+    lastDay: (daily.rows || []).map((x2) => x2.keys[0]).sort().pop() || null
   };
 }
 async function googleStats(env, params, json2) {
@@ -1031,7 +1031,81 @@ var posts_v2_default = {
   }
 };
 
+// src/worker/photoseo.js
+var slugify = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+var KIND = {
+  slug: { nunta: "nunta", after: "after-wedding", cununie: "cununie-civila", botez: "botez", familie: "sedinta-foto-familie" },
+  ro: { nunta: "fotografie de nunt\u0103", after: "sesiune after-wedding", cununie: "fotografie de cununie civil\u0103", botez: "fotografie de botez", familie: "\u0219edin\u021B\u0103 foto de familie" },
+  en: { nunta: "wedding photo", after: "after-wedding session", cununie: "civil ceremony photo", botez: "christening photo", familie: "family photo session" }
+};
+var ID_SRC = /^\/media\/([0-9a-f]{24})\.jpg$/;
+var tx = (o, lang) => o && typeof o === "object" ? o[lang] || o.ro || "" : o || "";
+var TYPE_WORDS = /^(nunt[ăa]|cununia(\s+civil[ăa])?|botezul(\s+micului|\s+micii)?|botez)\s+/i;
+var albumNames = (ev, lang = "ro") => String(ev.names || "").trim() || (lang === "ro" ? tx(ev.title, "ro").replace(TYPE_WORDS, "") : tx(ev.title, lang));
+function places(ev) {
+  const city = String(ev.city || "").trim(), venue = String(ev.venue || "").trim();
+  return [city, venue].filter((v, i, a) => v && a.findIndex((x2) => x2.toLowerCase() === v.toLowerCase()) === i);
+}
+function albumSlug(ev) {
+  const names = slugify(albumNames(ev)), kind = KIND.slug[ev.cat] || "";
+  const parts = [names];
+  if (kind && !names.includes(kind)) parts.push(kind);
+  places(ev).forEach((p) => parts.push(slugify(p)));
+  return parts.join("-").replace(/-+/g, "-").slice(0, 90).replace(/-+$/, "");
+}
+function photoSrc(ev, src) {
+  const m = String(src || "").match(ID_SRC);
+  return m ? `/media/${albumSlug(ev)}-${m[1]}.jpg` : src;
+}
+function photoAlt(ev, lang, n) {
+  const kind = KIND[lang][ev.cat] || "", pl = places(ev).join(", ");
+  return [albumNames(ev, lang), kind, pl, n > 0 ? String(n + 1) : ""].filter(Boolean).join(" \xB7 ");
+}
+var x = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+var alt1 = (v) => `<rdf:Alt><rdf:li xml:lang="x-default">${x(v)}</rdf:li></rdf:Alt>`;
+function photoXmp(ev, site) {
+  const names = albumNames(ev), city = String(ev.city || "").trim(), venue = String(ev.venue || "").trim();
+  const year = (String(tx(ev.date, "ro")).match(/\d{4}/) || [""])[0];
+  const keys = [names, KIND.ro[ev.cat], ...places(ev), "fotograf Bra\u0219ov", site.name].filter(Boolean);
+  return `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/" xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/"><dc:title>${alt1(names)}</dc:title><dc:description>${alt1(photoAlt(ev, "ro", 0))}</dc:description><dc:creator><rdf:Seq><rdf:li>${x(site.name)}</rdf:li></rdf:Seq></dc:creator><dc:rights>${alt1(`\xA9 ${year ? year + " " : ""}${site.name} \xB7 ${site.url}`)}</dc:rights><dc:subject><rdf:Bag>${keys.map((k) => `<rdf:li>${x(k)}</rdf:li>`).join("")}</rdf:Bag></dc:subject><photoshop:Headline>${x(names)}</photoshop:Headline><photoshop:Credit>${x(site.name)}</photoshop:Credit>` + (city ? `<photoshop:City>${x(city)}</photoshop:City>` : "") + (venue && venue !== city ? `<Iptc4xmpCore:Location>${x(venue)}</Iptc4xmpCore:Location>` : "") + `<xmpRights:Marked>True</xmpRights:Marked><xmpRights:WebStatement>${x(site.url)}</xmpRights:WebStatement></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+}
+function withXmp(buf, xml) {
+  const b = new Uint8Array(buf);
+  if (b[0] !== 255 || b[1] !== 216) return buf;
+  const NS = "http://ns.adobe.com/xap/1.0/\0";
+  const body = new TextEncoder().encode(NS + xml);
+  if (body.length + 2 > 65535) return buf;
+  const seg = new Uint8Array(body.length + 4);
+  seg.set([255, 225, body.length + 2 >> 8, body.length + 2 & 255]);
+  seg.set(body, 4);
+  const parts = [b.subarray(0, 2)];
+  let i = 2, put = false;
+  while (i + 4 <= b.length && b[i] === 255) {
+    const mk = b[i + 1];
+    if (mk === 218 || mk === 217) break;
+    const len = b[i + 2] << 8 | b[i + 3];
+    const block = b.subarray(i, i + 2 + len);
+    const isXmp = mk === 225 && new TextDecoder().decode(block.subarray(4, 4 + NS.length - 1)) === NS.slice(0, -1);
+    if (!put && mk !== 224) {
+      parts.push(seg);
+      put = true;
+    }
+    if (!isXmp) parts.push(block);
+    i += 2 + len;
+  }
+  if (!put) parts.push(seg);
+  parts.push(b.subarray(i));
+  const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out.buffer;
+}
+
 // src/worker/api.js
+var SITE = { name: "Dan C\u0103pitan de Plai", url: "https://dancapitandeplai.ro" };
 var SESSION_TTL = 24 * 3600;
 var MAX_IMAGE = 8 * 1024 * 1024;
 var enc = new TextEncoder();
@@ -1198,7 +1272,7 @@ async function logout() {
 var IMG_RE = /^\/(media\/[0-9a-f]{24}\.jpg|assets\/img\/[\w.-]+)$/;
 var str = (v, max = 4e3) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, max);
 var bi = (v, max) => ({ ro: str(v && v.ro, max), en: str(v && v.en, max) });
-var biList = (v, max, n) => ({ ro: list(v && v.ro, n).map((x) => str(x, max)), en: list(v && v.en, n).map((x) => str(x, max)) });
+var biList = (v, max, n) => ({ ro: list(v && v.ro, n).map((x2) => str(x2, max)), en: list(v && v.en, n).map((x2) => str(x2, max)) });
 var list = (v, n = 200) => Array.isArray(v) ? v.slice(0, n) : [];
 var imgRef = (v) => IMG_RE.test(String(v || "")) ? String(v) : "";
 var imgList = (v, n = 200) => list(v, n).map(imgRef).filter(Boolean);
@@ -1211,13 +1285,13 @@ function videoEmbed(link) {
   if (m) return { kind: "vimeo", id: m[1], hash: m[2] || "", src: `https://player.vimeo.com/video/${m[1]}?autoplay=1${m[2] ? "&h=" + m[2] : ""}` };
   return null;
 }
-function slugify(s) {
+function slugify2(s) {
   return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "pagina";
 }
 function uniqueSlugs(items) {
   const seen = /* @__PURE__ */ new Set();
   for (const it of items) {
-    let base = slugify(it.slug || it.title.ro || it.title.en), s = base, n = 2;
+    let base = slugify2(it.slug || it.title.ro || it.title.en), s = base, n = 2;
     while (seen.has(s)) s = `${base}-${n++}`;
     seen.add(s);
     it.slug = s;
@@ -1241,6 +1315,8 @@ function cleanContent(c, base) {
     slug: str(ev.slug, 80),
     cat: cats.includes(ev.cat) ? ev.cat : cats[0],
     venue: str(ev.venue, 120),
+    names: str(ev.names, 120),
+    city: str(ev.city, 80),
     cover: imgRef(ev.cover),
     photos: imgList(ev.photos, 300),
     video: videoEmbed(ev.video) ? url(ev.video) : "",
@@ -1258,13 +1334,13 @@ function cleanContent(c, base) {
     body: biList(p.body, 4e3, 60)
   })));
   if (c.tiles) out.tiles = list(base.tiles, 10).map((t2) => {
-    const m = list(c.tiles, 10).find((x) => x && x.key === t2.key);
+    const m = list(c.tiles, 10).find((x2) => x2 && x2.key === t2.key);
     return { ...t2, img: m && imgRef(m.img) || t2.img };
   });
   for (const k of ["portrait", "profile", "cta_img"]) if (k in c) out[k] = imgRef(c[k]) || base[k];
   if (c.instagram_imgs) out.instagram_imgs = imgList(c.instagram_imgs, 12);
   if (c.testimonials) {
-    const tl = (v) => list(v, 30).map((x) => ({ img: imgRef(x && x.img), quote: str(x && x.quote, 800), who: str(x && x.who, 120) })).filter((x) => x.quote);
+    const tl = (v) => list(v, 30).map((x2) => ({ img: imgRef(x2 && x2.img), quote: str(x2 && x2.quote, 800), who: str(x2 && x2.who, 120) })).filter((x2) => x2.quote);
     out.testimonials = { ro: tl(c.testimonials.ro), en: tl(c.testimonials.en) };
   }
   if (c.faq) out.faq = list(c.faq, 100).map((f) => ({ q: bi(f.q, 300), a: bi(f.a, 2e3) }));
@@ -1283,7 +1359,7 @@ function cleanContent(c, base) {
 }
 function usedImages(c) {
   const s = JSON.stringify(c);
-  return new Set((s.match(/\/media\/[0-9a-f]{24}\.jpg/g) || []).map((x) => x.slice(7, 31)));
+  return new Set((s.match(/\/media\/[0-9a-f]{24}\.jpg/g) || []).map((x2) => x2.slice(7, 31)));
 }
 async function saveContent(req, env) {
   let body;
@@ -1342,14 +1418,25 @@ async function importMedia(req, env) {
   return json({ ok: true, id, url: `/media/${id}.jpg` });
 }
 async function serveMedia(env, path, ctx, req) {
-  const m = path.match(/^\/media\/([0-9a-f]{24})(-s)?\.jpg$/);
+  const m = path.match(/^\/media\/(?:([a-z0-9-]+)-)?([0-9a-f]{24})(-s)?\.jpg$/);
   if (!m) return null;
   const cache = caches.default;
   const hit = await cache.match(req);
   if (hit) return hit;
-  let { value, metadata } = await env.CONTENT.getWithMetadata(`img:${m[1]}${m[2] || ""}`, "arrayBuffer");
-  if (!value && m[2]) ({ value, metadata } = await env.CONTENT.getWithMetadata(`img:${m[1]}`, "arrayBuffer"));
+  const id = m[2], v = m[3] || "";
+  let ev = null;
+  if (m[1]) {
+    const c = await getContent(env, ctx);
+    ev = (c.events || []).find((x2) => x2.photos.includes(`/media/${id}.jpg`)) || null;
+    if (ev) {
+      const want = photoSrc(ev, `/media/${id}.jpg`).replace(/\.jpg$/, `${v}.jpg`);
+      if (want !== path) return new Response(null, { status: 301, headers: { location: want, "cache-control": "public, max-age=3600" } });
+    }
+  }
+  let { value, metadata } = await env.CONTENT.getWithMetadata(`img:${id}${v}`, "arrayBuffer");
+  if (!value && v) ({ value, metadata } = await env.CONTENT.getWithMetadata(`img:${id}`, "arrayBuffer"));
   if (!value) return new Response("Not found", { status: 404 });
+  if (ev) value = withXmp(value, photoXmp(ev, SITE));
   const res = new Response(value, { headers: { "content-type": metadata && metadata.type || "image/jpeg", "cache-control": "public, max-age=31536000, immutable" } });
   ctx.waitUntil(cache.put(req, res.clone()));
   return res;
@@ -1575,8 +1662,8 @@ ${parts.join("\n")}
     a[name] = [...merged.values()];
   }
   a.total = [a.daily.reduce((t2, r2) => ({ count: t2.count + r2.count, sum: { visits: t2.sum.visits + r2.sum.visits } }), { count: 0, sum: { visits: 0 } })];
-  const bySum = (x, y) => y.sum.visits - x.sum.visits || y.count - x.count;
-  a.pages.sort((x, y) => y.count - x.count);
+  const bySum = (x2, y) => y.sum.visits - x2.sum.visits || y.count - x2.count;
+  a.pages.sort((x2, y) => y.count - x2.count);
   for (const k of ["countries", "devices", "refs"]) a[k].sort(bySum);
   const sum = (rows2) => ({ views: rows2?.[0]?.count || 0, visits: rows2?.[0]?.sum?.visits || 0 });
   const rows = (list2, key) => (list2 || []).map((r2) => ({ key: r2.dimensions[key] || "", views: r2.count, visits: r2.sum.visits }));
@@ -2072,7 +2159,7 @@ body, .site-header, .service, .note, .section--tint { transition: background-col
 `;
 
 // src/worker/render.js
-var SITE = {
+var SITE2 = {
   name: "Dan C\u0103pitan de Plai",
   tagline: { ro: "Fotograf de nunt\u0103 \xB7 Bra\u0219ov", en: "Wedding photographer \xB7 Bra\u0219ov" },
   url: "https://dancapitandeplai.ro"
@@ -2247,7 +2334,7 @@ var safeUrl = (u) => /^https?:\/\/[^\s"'<>]+$/i.test(u || "") ? u : "#";
 var waLink = (c, lang) => `https://wa.me/${String(c.contact.phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(UI[lang].wa_msg)}`;
 function img(src, alt, { w, h, eager, above, cls, sizes } = {}) {
   const a = [`src="${e(src)}"`, `alt="${e(alt)}"`, 'decoding="async"', eager ? 'fetchpriority="high"' : above ? "" : 'loading="lazy"'].filter(Boolean);
-  if (/^\/media\/[0-9a-f]{24}\.jpg$/.test(src)) a.push(`srcset="${e(small(src))} 900w, ${e(src)} 2400w"`, `sizes="${sizes || "100vw"}"`);
+  if (/^\/media\/(?:[a-z0-9-]+-)?[0-9a-f]{24}\.jpg$/.test(src)) a.push(`srcset="${e(small(src))} 900w, ${e(src)} 2400w"`, `sizes="${sizes || "100vw"}"`);
   if (w && h) a.push(`width="${w}"`, `height="${h}"`);
   if (cls) a.push(`class="${cls}"`);
   return `<img ${a.join(" ")}>`;
@@ -2264,9 +2351,9 @@ function layout(c, lang, key, { title, desc, body, alt, hasHero = false, ogImage
   const navItems = NAV[lang].map(([k, label]) => `<li><a href="${r(lang, k)}"${k === key ? ' aria-current="page"' : ""}>${e(label)}</a></li>`).join("");
   const footerNav = NAV[lang].map(([k, label]) => `<li><a href="${r(lang, k)}">${e(label)}</a></li>`).join("");
   const footerSeo = ["wedding", "christening", "family"].map((k) => `<li><a href="${r(lang, k)}">${e(LANDING[k][lang].h1)}</a></li>`).join("");
-  const canonical = SITE.url + alt[lang];
-  const alternates = ["ro", "en"].map((l) => `<link rel="alternate" hreflang="${l}" href="${SITE.url}${alt[l]}">`).join("") + `<link rel="alternate" hreflang="x-default" href="${SITE.url}${alt.ro}">`;
-  const og = ogImage ? ogImage.startsWith("http") ? ogImage : SITE.url + ogImage : SITE.url + (c.hero && c.hero.desktop[0] || "/assets/img/hero-1.jpg");
+  const canonical = SITE2.url + alt[lang];
+  const alternates = ["ro", "en"].map((l) => `<link rel="alternate" hreflang="${l}" href="${SITE2.url}${alt[l]}">`).join("") + `<link rel="alternate" hreflang="x-default" href="${SITE2.url}${alt.ro}">`;
+  const og = ogImage ? ogImage.startsWith("http") ? ogImage : SITE2.url + ogImage : SITE2.url + (c.hero && c.hero.desktop[0] || "/assets/img/hero-1.jpg");
   const schemaTag = schema ? `<script type="application/ld+json">${JSON.stringify(schema).replace(/</g, "\\u003c")}<\/script>` : "";
   const wa = waLink(c, lang);
   return `<!doctype html>
@@ -2302,7 +2389,7 @@ ${schemaTag}
 <a class="skip" href="#main">Skip</a>
 <header class="site-header">
   <div class="wrap">
-    <a class="logo" href="${r(lang, "home")}" aria-label="${e(SITE.name)}"><span class="logo-img" aria-hidden="true"></span></a>
+    <a class="logo" href="${r(lang, "home")}" aria-label="${e(SITE2.name)}"><span class="logo-img" aria-hidden="true"></span></a>
     <button class="menu-toggle" aria-controls="nav" aria-expanded="false" aria-label="${e(ui.menu)}">${ICON.menu}</button>
     <nav class="nav" id="nav" aria-label="Main">
       <ul>${navItems}</ul>
@@ -2318,7 +2405,7 @@ ${body}
 <footer class="site-footer">
   <div class="wrap">
     <div class="footer-top">
-      <a class="logo" href="${r(lang, "home")}" aria-label="${e(SITE.name)}"><span class="logo-img" aria-hidden="true"></span><small>${e(SITE.tagline[lang])}</small></a>
+      <a class="logo" href="${r(lang, "home")}" aria-label="${e(SITE2.name)}"><span class="logo-img" aria-hidden="true"></span><small>${e(SITE2.tagline[lang])}</small></a>
       <ul class="footer-nav">${footerNav}</ul>
       <div class="socials">
         <a href="${e(safeUrl(c.contact.instagram))}" target="_blank" rel="noopener" aria-label="Instagram">${ICON.ig}</a>
@@ -2328,7 +2415,7 @@ ${body}
     </div>
     <ul class="footer-nav footer-seo">${footerSeo}</ul>
     <div class="footer-bottom">
-      <span>\xA9 <span id="year">2026</span> ${e(SITE.name)} \xB7 ${e(ui.rights)}</span>
+      <span>\xA9 <span id="year">2026</span> ${e(SITE2.name)} \xB7 ${e(ui.rights)}</span>
       <a href="#main">${e(ui.top)} \u2191</a>
     </div>
   </div>
@@ -2343,11 +2430,11 @@ function businessSchema(c, lang) {
   return {
     "@context": "https://schema.org",
     "@type": "ProfessionalService",
-    name: SITE.name,
+    name: SITE2.name,
     description: t(c.home, lang).desc,
-    url: SITE.url + r(lang, "home"),
-    logo: SITE.url + "/assets/img/icon-512.png",
-    image: SITE.url + (c.hero && c.hero.desktop[0] || "/assets/img/hero-1.jpg"),
+    url: SITE2.url + r(lang, "home"),
+    logo: SITE2.url + "/assets/img/icon-512.png",
+    image: SITE2.url + (c.hero && c.hero.desktop[0] || "/assets/img/hero-1.jpg"),
     telephone: c.contact.phone,
     email: c.contact.email,
     areaServed: [{ "@type": "City", name: "Bra\u0219ov" }, "Romania"],
@@ -2380,21 +2467,21 @@ function home(c, lang) {
   const h = c.home[lang], ui = UI[lang];
   const desktop = c.hero.desktop.length ? c.hero.desktop : ["/assets/img/hero-1.jpg"];
   const mobile = c.hero.mobile.length ? c.hero.mobile : desktop;
-  const reviews = ((c.testimonials || {})[lang] || []).filter((x) => x.quote);
+  const reviews = ((c.testimonials || {})[lang] || []).filter((x2) => x2.quote);
   const quotes = reviews.length > 0;
-  const lines = quotes ? reviews.map((x) => ({ title: `\u201E${x.quote}\u201D`, sub: x.who })) : c.hero.lines[lang] && c.hero.lines[lang].length ? c.hero.lines[lang] : [{ title: SITE.name, sub: SITE.tagline[lang] }];
+  const lines = quotes ? reviews.map((x2) => ({ title: `\u201E${x2.quote}\u201D`, sub: x2.who })) : c.hero.lines[lang] && c.hero.lines[lang].length ? c.hero.lines[lang] : [{ title: SITE2.name, sub: SITE2.tagline[lang] }];
   const first = lines[0];
   const heroData = JSON.stringify({ desktop, mobile, lines, quotes, interval: c.hero.interval || 5 }).replace(/</g, "\\u003c");
   const nav = NAV[lang].reduce((o, [k, l]) => (o[k] = l, o), {});
   const tiles = c.tiles.map((tl) => `<a class="tile reveal" href="${r(lang, tl.key)}">${img(small(tl.img), "", { w: 900, h: 1100 })}<div><span class="tile-label">${e(nav[tl.key])}</span><span class="tile-sub">${e(t(c.tile_sub, lang)[tl.key])}</span></div></a>`).join("");
   const services = c.services[lang].map((s) => `<div class="service"><h3>${e(s.title)}</h3><p>${e(s.text)}</p></div>`).join("");
   const stats = c.stats[lang].map((s) => `<div class="stat"><strong>${e(s.num)}</strong><span>${e(s.label)}</span></div>`).join("");
-  const testi = ((c.testimonials || {})[lang] || []).filter((x) => x.quote).map((x) => `<figure class="testimonial reveal">${x.img ? img(small(x.img), "", { w: 300, h: 300 }) : ""}<blockquote>\u201E${e(x.quote)}\u201D</blockquote><cite>${e(x.who)}</cite></figure>`).join("");
+  const testi = ((c.testimonials || {})[lang] || []).filter((x2) => x2.quote).map((x2) => `<figure class="testimonial reveal">${x2.img ? img(small(x2.img), "", { w: 300, h: 300 }) : ""}<blockquote>\u201E${e(x2.quote)}\u201D</blockquote><cite>${e(x2.who)}</cite></figure>`).join("");
   const ig = c.instagram_imgs.map((src) => `<a href="${e(safeUrl(c.contact.instagram))}" target="_blank" rel="noopener" aria-label="Instagram">${img(small(src), "", { w: 600, h: 600 })}</a>`).join("");
   const n = Math.max(desktop.length, 1);
   const body = `
-<section class="hero${quotes ? " hero--quotes" : ""}" aria-label="${e(SITE.name)}" data-hero>
-  ${quotes ? `<h1 class="sr-only">${e(SITE.name)} \xB7 ${e(SEO[lang].home[0].split(" \xB7 ")[0])}</h1>` : ""}
+<section class="hero${quotes ? " hero--quotes" : ""}" aria-label="${e(SITE2.name)}" data-hero>
+  ${quotes ? `<h1 class="sr-only">${e(SITE2.name)} \xB7 ${e(SEO[lang].home[0].split(" \xB7 ")[0])}</h1>` : ""}
   <div class="hero-slide is-active" aria-hidden="false">
     <picture><source media="(orientation: portrait)" srcset="${e(small(mobile[0]))}"><img src="${e(desktop[0])}" srcset="${e(small(desktop[0]))} 900w, ${e(desktop[0])} 2400w" sizes="100vw" alt="" fetchpriority="high" decoding="async"></picture>
     <div class="hero-caption">${quotes ? `<div class="hero-box"><p class="hero-quote">${e(first.title)}</p><p>${e(first.sub)}</p></div>` : `<h1>${e(first.title)}</h1><p>${e(first.sub)}</p>`}</div>
@@ -2412,7 +2499,7 @@ function home(c, lang) {
       ${(h.intro_p || []).map((p) => `<p>${e(p)}</p>`).join("")}
       <p class="signature">Dan</p>
     </div>
-    <div class="split-media reveal">${img(c.portrait, SITE.name, { w: 900, h: 1200, sizes: "(min-width: 900px) 45vw, 100vw" })}</div>
+    <div class="split-media reveal">${img(c.portrait, SITE2.name, { w: 900, h: 1200, sizes: "(min-width: 900px) 45vw, 100vw" })}</div>
   </div>
 </section>
 
@@ -2479,7 +2566,7 @@ function portfolio(c, lang) {
   const ui = UI[lang], cats = c.categories[lang];
   const used = Object.keys(cats).filter((k) => c.events.some((ev) => ev.cat === k));
   const filters = `<button data-filter="all" aria-pressed="true">${e(ui.all)}</button>` + used.map((k) => `<button data-filter="${e(k)}" aria-pressed="false">${e(cats[k])}</button>`).join("");
-  const cards = c.events.map((ev, n) => `<a class="event-card${n < 4 ? "" : " reveal"}" href="${eventUrl(lang, ev)}" data-cat="${e(ev.cat)}">${img(small(ev.cover || ev.photos[0] || ""), t(ev.title, lang), { eager: n === 0 })}<div class="event-meta"><span class="eyebrow">${e(cats[ev.cat] || "")} \xB7 ${e(t(ev.date, lang))}</span><h2>${e(t(ev.title, lang))}</h2><span class="event-count">${ev.photos.length} ${e(ui.photos)} ${ICON.arrow}</span></div></a>`).join("");
+  const cards = c.events.map((ev, n) => `<a class="event-card${n < 4 ? "" : " reveal"}" href="${eventUrl(lang, ev)}" data-cat="${e(ev.cat)}">${img(small(photoSrc(ev, ev.cover || ev.photos[0] || "")), photoAlt(ev, lang, 0), { eager: n === 0 })}<div class="event-meta"><span class="eyebrow">${e(cats[ev.cat] || "")} \xB7 ${e(t(ev.date, lang))}</span><h2>${e(t(ev.title, lang))}</h2><span class="event-count">${ev.photos.length} ${e(ui.photos)} ${ICON.arrow}</span></div></a>`).join("");
   const body = `${banner({ ...heroPick(c, 1), title, intro })}<section class="section"><div class="wrap"><div class="filters" role="group">${filters}</div><div class="events">${cards}</div></div></section>`;
   return layout(c, lang, "portfolio", { title: SEO[lang].portfolio[0], desc: SEO[lang].portfolio[1], body, alt: { ro: r("ro", "portfolio"), en: r("en", "portfolio") }, hasHero: true, cta: true });
 }
@@ -2487,7 +2574,11 @@ function event(c, lang, i) {
   const ev = c.events[i], ui = UI[lang], cats = c.categories[lang];
   const nxt = c.events[(i + 1) % c.events.length];
   const title = t(ev.title, lang), kw = CAT_KW[lang][ev.cat] || CAT_KW[lang].nunta;
-  const photos = ev.photos.map((p, n) => `<a href="${e(p)}"><figure style="margin:0">${img(small(p), n ? `${title} \xB7 ${n + 1}` : `${title} \xB7 ${kw}`, { above: n < 3 })}</figure></a>`).join("");
+  const place = [ev.venue, ev.city].map((v) => String(v || "").trim()).filter((v, i2, a) => v && a.indexOf(v) === i2).join(", ");
+  const photos = ev.photos.map((p, n) => {
+    const s = photoSrc(ev, p);
+    return `<a href="${e(s)}"><figure style="margin:0">${img(small(s), photoAlt(ev, lang, n), { above: n < 3 })}</figure></a>`;
+  }).join("");
   const vid = videoEmbed(ev.video);
   const video = vid ? `<div class="video" data-kind="${vid.kind}" data-id="${e(vid.id)}"${vid.hash ? ` data-h="${e(vid.hash)}"` : ""}>
       ${vid.kind === "youtube" ? `<img src="https://i.ytimg.com/vi/${e(vid.id)}/hqdefault.jpg" alt="" loading="lazy" decoding="async" width="480" height="360">` : ""}
@@ -2496,11 +2587,11 @@ function event(c, lang, i) {
   const nextBtn = c.events.length > 1 ? `<a class="btn btn--solid" href="${eventUrl(lang, nxt)}">${e(ui.next_event)}: ${e(t(nxt.title, lang))} ${ICON.arrow}</a>` : "";
   const body = `
 ${banner({
-    src: ev.cover || ev.photos[0],
+    src: photoSrc(ev, ev.cover || ev.photos[0]),
     eyebrow: `${e(cats[ev.cat] || "")} \xB7 ${e(t(ev.date, lang))}`,
     title,
     intro: t(ev.intro, lang),
-    extra: ev.venue ? `<p class="event-venue">${ICON.pin} ${e(ev.venue)}</p>` : ""
+    extra: place ? `<p class="event-venue">${ICON.pin} ${e(place)}</p>` : ""
   })}
 <section class="section">
   <div class="wrap">
@@ -2520,11 +2611,11 @@ ${banner({
   <span class="lb-count"></span>
 </div>`;
   return layout(c, lang, "portfolio", {
-    title: `${title} \xB7 ${kw[0].toUpperCase()}${kw.slice(1)} \xB7 ${SITE.name}`,
+    title: `${title} \xB7 ${kw[0].toUpperCase()}${kw.slice(1)} \xB7 ${SITE2.name}`,
     desc: t(ev.intro, lang),
     body,
     alt: { ro: eventUrl("ro", ev), en: eventUrl("en", ev) },
-    ogImage: ev.cover || ev.photos[0],
+    ogImage: photoSrc(ev, ev.cover || ev.photos[0]),
     hasHero: true,
     cta: true
   });
@@ -2539,7 +2630,7 @@ function blog(c, lang) {
 }
 function post(c, lang, i) {
   const p = c.posts[i], ui = UI[lang];
-  const paras = (t(p.body, lang) || []).map((x) => `<p>${e(x)}</p>`).join("");
+  const paras = (t(p.body, lang) || []).map((x2) => `<p>${e(x2)}</p>`).join("");
   const body = `
 <article>
   ${banner({ ...p.cover ? { src: p.cover } : heroPick(c, 2), eyebrow: `<time datetime="${e(p.date)}">${fmtDate(p.date, lang)}</time>`, title: t(p.title, lang), intro: t(p.excerpt, lang) })}
@@ -2553,10 +2644,10 @@ function post(c, lang, i) {
     headline: t(p.title, lang),
     datePublished: p.date,
     author: { "@type": "Person", name: "Daniel Lupu" },
-    image: p.cover ? SITE.url + p.cover : void 0
+    image: p.cover ? SITE2.url + p.cover : void 0
   };
   return layout(c, lang, "blog", {
-    title: `${t(p.title, lang)} \xB7 ${SITE.name}`,
+    title: `${t(p.title, lang)} \xB7 ${SITE2.name}`,
     desc: t(p.excerpt, lang),
     body,
     alt: { ro: postUrl("ro", p), en: postUrl("en", p) },
@@ -2582,7 +2673,7 @@ function contact(c, lang) {
   const title = P.contact[0], intro = t(k.intro, lang) || P.contact[1];
   const tel = String(k.phone || "").replace(/[^\d+]/g, "");
   const wa = waLink(c, lang);
-  const side = (t(k.notes, lang) || []).map((x) => `<li>${e(x)}</li>`).join("");
+  const side = (t(k.notes, lang) || []).map((x2) => `<li>${e(x2)}</li>`).join("");
   const fbName = (String(k.facebook || "").match(/facebook\.com\/([^/?#]+)/) || [])[1] || "Facebook";
   const body = `${banner({ ...heroPick(c, 4), title, intro })}
 <section class="section"><div class="wrap contact-grid">
@@ -2757,8 +2848,8 @@ var LANDING = {
 function landing(c, lang, key) {
   const L = LANDING[key], T = L[lang], ui = UI[lang], cats = c.categories[lang];
   const evs = c.events.filter((ev) => L.cats.includes(ev.cat)).sort((a, b) => L.cats.indexOf(a.cat) - L.cats.indexOf(b.cat)).slice(0, 6);
-  const cards = evs.map((ev, n) => `<a class="event-card${n < 2 ? "" : " reveal"}" href="${eventUrl(lang, ev)}">${img(small(ev.cover || ev.photos[0] || ""), t(ev.title, lang), {})}<div class="event-meta"><span class="eyebrow">${e(cats[ev.cat] || "")}${ev.venue ? ` \xB7 ${e(ev.venue)}` : ""}</span><h3>${e(t(ev.title, lang))}</h3><span class="event-count">${ev.photos.length} ${e(ui.photos)} ${ICON.arrow}</span></div></a>`).join("");
-  const text = T.sections.map(([h, ps]) => `<h2 class="h-lg">${e(h)}</h2>${ps.map((x) => `<p>${e(x)}</p>`).join("")}`).join("");
+  const cards = evs.map((ev, n) => `<a class="event-card${n < 2 ? "" : " reveal"}" href="${eventUrl(lang, ev)}">${img(small(photoSrc(ev, ev.cover || ev.photos[0] || "")), photoAlt(ev, lang, 0), {})}<div class="event-meta"><span class="eyebrow">${e(cats[ev.cat] || "")}${ev.venue || ev.city ? ` \xB7 ${e(ev.venue || ev.city)}` : ""}</span><h3>${e(t(ev.title, lang))}</h3><span class="event-count">${ev.photos.length} ${e(ui.photos)} ${ICON.arrow}</span></div></a>`).join("");
+  const text = T.sections.map(([h, ps]) => `<h2 class="h-lg">${e(h)}</h2>${ps.map((x2) => `<p>${e(x2)}</p>`).join("")}`).join("");
   const wa = waLink(c, lang);
   const top = evs[0] ? { src: evs[0].cover || evs[0].photos[0] } : heroPick(c, 0);
   const body = `${banner({ ...top, title: T.h1, intro: T.lead })}
@@ -2777,7 +2868,7 @@ ${cards ? `<section class="section section--tint"><div class="wrap">
     name: T.h1,
     serviceType: T.h1,
     description: T.desc,
-    url: SITE.url + r(lang, key),
+    url: SITE2.url + r(lang, key),
     areaServed: { "@type": "City", name: "Bra\u0219ov" },
     provider: businessSchema(c, lang)
   };
@@ -2796,7 +2887,7 @@ function notFound(c) {
   const body = `<section class="page-head" style="min-height:70vh;display:grid;place-content:center"><div class="wrap">
 <h1 class="h-xl">404</h1><p class="lead">Pagina nu exist\u0103. \xB7 This page doesn't exist.</p>
 <p><a class="btn" href="/">Acas\u0103</a> <a class="btn" href="/en/">Home</a></p></div></section>`;
-  return layout(c, "ro", "", { title: `404 \xB7 ${SITE.name}`, desc: "404", body, alt: { ro: "/", en: "/en/" }, noindex: true });
+  return layout(c, "ro", "", { title: `404 \xB7 ${SITE2.name}`, desc: "404", body, alt: { ro: "/", en: "/en/" }, noindex: true });
 }
 function route(c, path) {
   for (const lang of ["ro", "en"]) {
@@ -2824,10 +2915,10 @@ function sitemap(c) {
   const urls = [];
   for (const lang of ["ro", "en"]) {
     for (const k of Object.keys(ROUTES[lang])) urls.push(ROUTES[lang][k]);
-    c.events.forEach((ev) => urls.push(eventUrl(lang, ev)));
+    c.events.forEach((ev) => urls.push([eventUrl(lang, ev), ev.photos.map((p) => photoSrc(ev, p))]));
     c.posts.forEach((p) => urls.push(postUrl(lang, p)));
   }
-  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${SITE.url}${u}</loc></url>`).join("")}</urlset>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${urls.map((u) => Array.isArray(u) ? `<url><loc>${SITE2.url}${u[0]}</loc>${u[1].map((i) => `<image:image><image:loc>${SITE2.url}${e(i)}</image:loc></image:image>`).join("")}</url>` : `<url><loc>${SITE2.url}${u}</loc></url>`).join("")}</urlset>`;
 }
 
 // src/worker/index.js

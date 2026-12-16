@@ -26,6 +26,7 @@ function googleTags(lang) {
 }
 // style.css is inlined in <head> (no render-blocking request); bundled as text by esbuild
 import { videoEmbed } from "./api.js";
+import { photoSrc, photoAlt } from "./photoseo.js";
 import CSS from "../../public/assets/css/style.css";
 
 export const ROUTES = {
@@ -134,7 +135,7 @@ const waLink = (c, lang) => `https://wa.me/${String(c.contact.phone || "").repla
 // eager: LCP candidate (high priority); above: in the first screen, so not lazy-loaded
 function img(src, alt, { w, h, eager, above, cls, sizes } = {}) {
   const a = [`src="${e(src)}"`, `alt="${e(alt)}"`, 'decoding="async"', eager ? 'fetchpriority="high"' : above ? "" : 'loading="lazy"'].filter(Boolean);
-  if (/^\/media\/[0-9a-f]{24}\.jpg$/.test(src)) a.push(`srcset="${e(small(src))} 900w, ${e(src)} 2400w"`, `sizes="${sizes || "100vw"}"`);
+  if (/^\/media\/(?:[a-z0-9-]+-)?[0-9a-f]{24}\.jpg$/.test(src)) a.push(`srcset="${e(small(src))} 900w, ${e(src)} 2400w"`, `sizes="${sizes || "100vw"}"`);
   if (w && h) a.push(`width="${w}"`, `height="${h}"`);
   if (cls) a.push(`class="${cls}"`);
   return `<img ${a.join(" ")}>`;
@@ -379,7 +380,7 @@ export function portfolio(c, lang) {
   const filters = `<button data-filter="all" aria-pressed="true">${e(ui.all)}</button>` +
     used.map(k => `<button data-filter="${e(k)}" aria-pressed="false">${e(cats[k])}</button>`).join("");
   const cards = c.events.map((ev, n) => `<a class="event-card${n < 4 ? "" : " reveal"}" href="${eventUrl(lang, ev)}" data-cat="${e(ev.cat)}">` +
-    `${img(small(ev.cover || ev.photos[0] || ""), t(ev.title, lang), { eager: n === 0 })}` +
+    `${img(small(photoSrc(ev, ev.cover || ev.photos[0] || "")), photoAlt(ev, lang, 0), { eager: n === 0 })}` +
     `<div class="event-meta"><span class="eyebrow">${e(cats[ev.cat] || "")} · ${e(t(ev.date, lang))}</span>` +
     `<h2>${e(t(ev.title, lang))}</h2><span class="event-count">${ev.photos.length} ${e(ui.photos)} ${ICON.arrow}</span></div></a>`).join("");
   const body = `${banner({ ...heroPick(c, 1), title, intro })}<section class="section"><div class="wrap"><div class="filters" role="group">${filters}</div><div class="events">${cards}</div></div></section>`;
@@ -390,7 +391,8 @@ export function event(c, lang, i) {
   const ev = c.events[i], ui = UI[lang], cats = c.categories[lang];
   const nxt = c.events[(i + 1) % c.events.length];
   const title = t(ev.title, lang), kw = CAT_KW[lang][ev.cat] || CAT_KW[lang].nunta;
-  const photos = ev.photos.map((p, n) => `<a href="${e(p)}"><figure style="margin:0">${img(small(p), n ? `${title} · ${n + 1}` : `${title} · ${kw}`, { above: n < 3 })}</figure></a>`).join("");
+  const place = [ev.venue, ev.city].map(v => String(v || "").trim()).filter((v, i, a) => v && a.indexOf(v) === i).join(", ");
+  const photos = ev.photos.map((p, n) => { const s = photoSrc(ev, p); return `<a href="${e(s)}"><figure style="margin:0">${img(small(s), photoAlt(ev, lang, n), { above: n < 3 })}</figure></a>`; }).join("");
   const vid = videoEmbed(ev.video);
   const video = vid ? `<div class="video" data-kind="${vid.kind}" data-id="${e(vid.id)}"${vid.hash ? ` data-h="${e(vid.hash)}"` : ""}>
       ${vid.kind === "youtube" ? `<img src="https://i.ytimg.com/vi/${e(vid.id)}/hqdefault.jpg" alt="" loading="lazy" decoding="async" width="480" height="360">` : ""}
@@ -398,8 +400,8 @@ export function event(c, lang, i) {
     </div>` : "";
   const nextBtn = c.events.length > 1 ? `<a class="btn btn--solid" href="${eventUrl(lang, nxt)}">${e(ui.next_event)}: ${e(t(nxt.title, lang))} ${ICON.arrow}</a>` : "";
   const body = `
-${banner({ src: ev.cover || ev.photos[0], eyebrow: `${e(cats[ev.cat] || "")} · ${e(t(ev.date, lang))}`, title, intro: t(ev.intro, lang),
-  extra: ev.venue ? `<p class="event-venue">${ICON.pin} ${e(ev.venue)}</p>` : "" })}
+${banner({ src: photoSrc(ev, ev.cover || ev.photos[0]), eyebrow: `${e(cats[ev.cat] || "")} · ${e(t(ev.date, lang))}`, title, intro: t(ev.intro, lang),
+  extra: place ? `<p class="event-venue">${ICON.pin} ${e(place)}</p>` : "" })}
 <section class="section">
   <div class="wrap">
     ${video}
@@ -418,7 +420,7 @@ ${banner({ src: ev.cover || ev.photos[0], eyebrow: `${e(cats[ev.cat] || "")} · 
   <span class="lb-count"></span>
 </div>`;
   return layout(c, lang, "portfolio", { title: `${title} · ${kw[0].toUpperCase()}${kw.slice(1)} · ${SITE.name}`, desc: t(ev.intro, lang), body,
-    alt: { ro: eventUrl("ro", ev), en: eventUrl("en", ev) }, ogImage: ev.cover || ev.photos[0], hasHero: true, cta: true });
+    alt: { ro: eventUrl("ro", ev), en: eventUrl("en", ev) }, ogImage: photoSrc(ev, ev.cover || ev.photos[0]), hasHero: true, cta: true });
 }
 
 export function blog(c, lang) {
@@ -645,8 +647,8 @@ export function landing(c, lang, key) {
   const L = LANDING[key], T = L[lang], ui = UI[lang], cats = c.categories[lang];
   const evs = c.events.filter(ev => L.cats.includes(ev.cat)).sort((a, b) => L.cats.indexOf(a.cat) - L.cats.indexOf(b.cat)).slice(0, 6);
   const cards = evs.map((ev, n) => `<a class="event-card${n < 2 ? "" : " reveal"}" href="${eventUrl(lang, ev)}">` +
-    `${img(small(ev.cover || ev.photos[0] || ""), t(ev.title, lang), {})}` +
-    `<div class="event-meta"><span class="eyebrow">${e(cats[ev.cat] || "")}${ev.venue ? ` · ${e(ev.venue)}` : ""}</span>` +
+    `${img(small(photoSrc(ev, ev.cover || ev.photos[0] || "")), photoAlt(ev, lang, 0), {})}` +
+    `<div class="event-meta"><span class="eyebrow">${e(cats[ev.cat] || "")}${ev.venue || ev.city ? ` · ${e(ev.venue || ev.city)}` : ""}</span>` +
     `<h3>${e(t(ev.title, lang))}</h3><span class="event-count">${ev.photos.length} ${e(ui.photos)} ${ICON.arrow}</span></div></a>`).join("");
   const text = T.sections.map(([h, ps]) => `<h2 class="h-lg">${e(h)}</h2>${ps.map(x => `<p>${e(x)}</p>`).join("")}`).join("");
   const wa = waLink(c, lang);
@@ -702,8 +704,8 @@ export function sitemap(c) {
   const urls = [];
   for (const lang of ["ro", "en"]) {
     for (const k of Object.keys(ROUTES[lang])) urls.push(ROUTES[lang][k]);
-    c.events.forEach(ev => urls.push(eventUrl(lang, ev)));
+    c.events.forEach(ev => urls.push([eventUrl(lang, ev), ev.photos.map(p => photoSrc(ev, p))]));
     c.posts.forEach(p => urls.push(postUrl(lang, p)));
   }
-  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE.url}${u}</loc></url>`).join("")}</urlset>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${urls.map(u => Array.isArray(u) ? `<url><loc>${SITE.url}${u[0]}</loc>${u[1].map(i => `<image:image><image:loc>${SITE.url}${e(i)}</image:loc></image:image>`).join("")}</url>` : `<url><loc>${SITE.url}${u}</loc></url>`).join("")}</urlset>`;
 }

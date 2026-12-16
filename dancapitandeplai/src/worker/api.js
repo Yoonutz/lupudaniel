@@ -3,7 +3,8 @@ import { googleStats } from "./google.js";
 // Bindings: CONTENT (KV), MAILER (service -> dancapitandeplai-mailer); vars: ADMIN_EMAILS (comma separated).
 import SEED from "./seed.json";
 import POSTS_V2 from "./posts-v2.json";
-
+import { photoSrc, photoXmp, withXmp } from "./photoseo.js";
+const SITE = { name: "Dan Căpitan de Plai", url: "https://dancapitandeplai.ro" }; // same as render.js
 const SESSION_TTL = 24 * 3600; // Dan logs in once a day
 const MAX_IMAGE = 8 * 1024 * 1024;
 
@@ -249,6 +250,7 @@ export function cleanContent(c, base) {
   if (c.events) out.events = uniqueSlugs(list(c.events, 200).map(ev => ({
     id: str(ev.id, 40) || randomToken().slice(0, 12), slug: str(ev.slug, 80),
     cat: cats.includes(ev.cat) ? ev.cat : cats[0], venue: str(ev.venue, 120),
+    names: str(ev.names, 120), city: str(ev.city, 80),
     cover: imgRef(ev.cover), photos: imgList(ev.photos, 300),
     video: videoEmbed(ev.video) ? url(ev.video) : "",
     title: bi(ev.title, 140), date: bi(ev.date, 60), intro: bi(ev.intro, 600),
@@ -343,14 +345,27 @@ async function importMedia(req, env) {
 }
 
 export async function serveMedia(env, path, ctx, req) {
-  const m = path.match(/^\/media\/([0-9a-f]{24})(-s)?\.jpg$/);
+  // /media/<id>.jpg, or the SEO name from an album: /media/<album-name>-<id>.jpg
+  const m = path.match(/^\/media\/(?:([a-z0-9-]+)-)?([0-9a-f]{24})(-s)?\.jpg$/);
   if (!m) return null;
   const cache = caches.default;
   const hit = await cache.match(req);
   if (hit) return hit;
-  let { value, metadata } = await env.CONTENT.getWithMetadata(`img:${m[1]}${m[2] || ""}`, "arrayBuffer");
-  if (!value && m[2]) ({ value, metadata } = await env.CONTENT.getWithMetadata(`img:${m[1]}`, "arrayBuffer"));
+  const id = m[2], v = m[3] || "";
+  let ev = null;
+  if (m[1]) {
+    // SEO name: only the album's current name is valid; old names go to it with a 301
+    const c = await getContent(env, ctx);
+    ev = (c.events || []).find(x => x.photos.includes(`/media/${id}.jpg`)) || null;
+    if (ev) {
+      const want = photoSrc(ev, `/media/${id}.jpg`).replace(/\.jpg$/, `${v}.jpg`);
+      if (want !== path) return new Response(null, { status: 301, headers: { location: want, "cache-control": "public, max-age=3600" } });
+    }
+  }
+  let { value, metadata } = await env.CONTENT.getWithMetadata(`img:${id}${v}`, "arrayBuffer");
+  if (!value && v) ({ value, metadata } = await env.CONTENT.getWithMetadata(`img:${id}`, "arrayBuffer"));
   if (!value) return new Response("Not found", { status: 404 });
+  if (ev) value = withXmp(value, photoXmp(ev, SITE));
   const res = new Response(value, { headers: { "content-type": (metadata && metadata.type) || "image/jpeg", "cache-control": "public, max-age=31536000, immutable" } });
   ctx.waitUntil(cache.put(req, res.clone()));
   return res;

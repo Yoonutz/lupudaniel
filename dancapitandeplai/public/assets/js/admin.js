@@ -60,25 +60,83 @@
     return createImageBitmap(file, { imageOrientation: 'from-image' })
       .then(function (b) { return { img: b, width: b.width, height: b.height, done: function () { if (b.close) b.close(); } }; }, viaImg);
   }
-  function resize(file, maxSide, quality) {
+  // Make a smaller copy that keeps the exact shape (aspect ratio) of the photo.
+  // Big jumps in one step make fine detail jagged, so we halve the size in steps
+  // and do the last step to the exact size. Each step uses the best smoothing.
+  function scaleDown(src, sw, sh, maxSide) {
+    var scale = Math.min(1, maxSide / Math.max(sw, sh));
+    var w = Math.max(1, Math.round(sw * scale)), hgt = Math.max(1, Math.round(sh * scale));
+    var cur = src, cw = sw, ch = sh;
+    var draw = function (img, iw, ih, white) {
+      var c = document.createElement('canvas');
+      c.width = iw; c.height = ih;
+      var x = c.getContext('2d');
+      if (white) { x.fillStyle = '#fff'; x.fillRect(0, 0, iw, ih); } // see-through parts (PNG) become white, not black
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+      x.drawImage(img, 0, 0, iw, ih);
+      return c;
+    };
+    var first = true;
+    while (cw / 2 >= w && ch / 2 >= hgt) {
+      var nw = Math.round(cw / 2), nh = Math.round(ch / 2);
+      var next = draw(cur, nw, nh, first);
+      if (!first) { cur.width = cur.height = 0; }
+      cur = next; cw = nw; ch = nh; first = false;
+    }
+    if (cw !== w || ch !== hgt || first) {
+      var last = draw(cur, w, hgt, first);
+      if (!first) { cur.width = cur.height = 0; }
+      cur = last;
+    }
+    return { canvas: cur, w: w, h: hgt };
+  }
+  function toJpeg(cv, quality) {
+    return new Promise(function (res, rej) { cv.toBlob(function (b) { if (b) res(b); else rej(new Error('bad_image')); }, 'image/jpeg', quality); });
+  }
+  // One decode per photo (less memory on phones): big copy for full screen, small copy for lists.
+  // Re-saving as JPEG also drops hidden data in the file (for example GPS location).
+  function resize(file) {
     return decode(file).then(function (bmp) {
-      var scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
-      var w = Math.round(bmp.width * scale), hgt = Math.round(bmp.height * scale);
-      var cv = document.createElement('canvas');
-      cv.width = w; cv.height = hgt;
-      cv.getContext('2d').drawImage(bmp.img, 0, 0, w, hgt);
-      bmp.done();
-      return new Promise(function (res, rej) { cv.toBlob(function (b) { cv.width = cv.height = 0; if (b) res({ blob: b, w: w, h: hgt }); else rej(new Error('bad_image')); }, 'image/jpeg', quality); });
+      var full;
+      try { full = scaleDown(bmp.img, bmp.width, bmp.height, 2400); } finally { bmp.done(); }
+      return toJpeg(full.canvas, 0.88).then(function (fullBlob) {
+        var sm = scaleDown(full.canvas, full.w, full.h, 900);
+        full.canvas.width = full.canvas.height = 0;
+        return toJpeg(sm.canvas, 0.82).then(function (smBlob) {
+          sm.canvas.width = sm.canvas.height = 0;
+          return { full: fullBlob, small: smBlob, w: full.w, h: full.h };
+        });
+      }, function (e) { full.canvas.width = full.canvas.height = 0; throw e; });
     });
   }
   function uploadOne(file) {
-    return resize(file, 2400, 0.84).then(function (full) {
-      return api('POST', '/api/media?w=' + full.w + '&h=' + full.h, full.blob, true).then(function (d) {
-        return resize(file, 900, 0.8).then(function (sm) {
-          return api('POST', '/api/media?v=s&id=' + d.id, sm.blob, true);
-        }).then(function () { return { url: d.url, w: full.w, h: full.h }; });
+    return resize(file).then(function (r) {
+      return api('POST', '/api/media?w=' + r.w + '&h=' + r.h, r.full, true).then(function (d) {
+        return api('POST', '/api/media?v=s&id=' + d.id, r.small, true)
+          .then(function () { return { url: d.url, w: r.w, h: r.h }; });
       });
     });
+  }
+  // Same file name rule as src/worker/photoseo.js albumSlug(): names, type, city, venue
+  var KIND_SLUG = { nunta: 'nunta', after: 'after-wedding', cununie: 'cununie-civila', botez: 'botez', familie: 'sedinta-foto-familie' };
+  function seoSlug(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+  function albumSlug(ev) {
+    var names = seoSlug(String(ev.names || '').trim() || ((ev.title && ev.title.ro) || '').replace(/^(nunt[ăa]|cununia(\s+civil[ăa])?|botezul(\s+micului|\s+micii)?|botez)\s+/i, '')), kind = KIND_SLUG[ev.cat] || '';
+    var parts = [names];
+    if (kind && names.indexOf(kind) < 0) parts.push(kind);
+    var city = String(ev.city || '').trim(), venue = String(ev.venue || '').trim();
+    [city, venue].filter(function (v, i, a) { return v && a.map(function (x) { return x.toLowerCase(); }).indexOf(v.toLowerCase()) === i; })
+      .forEach(function (v) { parts.push(seoSlug(v)); });
+    return parts.join('-').replace(/-+/g, '-').slice(0, 90).replace(/-+$/, '');
+  }
+  // Shows how Google will see the photos of this album; updates while typing
+  function seoPreview(ev) {
+    var code = h('code', { text: '' });
+    var box = h('p', { class: 'hint seo-preview' }, 'Numele pozelor pe site: ', code);
+    var upd = function () { code.textContent = albumSlug(ev) + '-….jpg'; };
+    upd();
+    setTimeout(function () { var p = box.parentNode; if (p) { p.addEventListener('input', upd); p.addEventListener('change', upd); } }, 0);
+    return box;
   }
   // Photos being uploaded, shown as tiles with their status until they are saved and live.
   // Key = the list (or object) they go into. Each: { preview, state: 'up'|'err', err }
@@ -189,6 +247,7 @@
   function textField(label, obj, key, opts) {
     opts = opts || {};
     var input = opts.area ? h('textarea', { class: opts.tall ? 'tall' : '' }) : h('input', { type: opts.type || 'text' });
+    if (opts.ph) input.placeholder = opts.ph;
     input.value = obj[key] == null ? '' : obj[key];
     input.addEventListener('input', function () { obj[key] = input.value; markDirty(); });
     return h('label', { class: 'f' }, h('span', null, label, opts.lang ? h('em', { text: opts.lang }) : null), input);
@@ -392,7 +451,11 @@
           bilingual('Titlu', ev, 'title'),
           h('div', { class: 'grid2' },
             h('label', { class: 'f' }, h('span', { text: 'Categorie' }), catSel),
-            textField('Locație', ev, 'venue')),
+            textField('Nume (miri sau copil)', ev, 'names', { ph: 'ex. Felicia & Călin' })),
+          h('div', { class: 'grid2' },
+            textField('Oraș', ev, 'city', { ph: 'ex. Brașov' }),
+            textField('Locație (sala, locul)', ev, 'venue', { ph: 'ex. Conacul Albert' })),
+          seoPreview(ev),
           bilingual('Data (ex. Septembrie 2026)', ev, 'date'),
           bilingual('Descriere scurtă', ev, 'intro', { area: true })),
         videoPanel(ev),
@@ -406,7 +469,7 @@
     return h('div', { class: 'panel' },
       h('div', { class: 'panel-head' }, h('h2', { text: 'Evenimente (' + c.events.length + ')' }),
         h('button', { class: 'btn btn-primary btn-sm', onclick: function () {
-          c.events.unshift({ id: uid(), slug: '', cat: Object.keys(cats)[0], venue: '', cover: '', photos: [], title: { ro: '', en: '' }, date: { ro: '', en: '' }, intro: { ro: '', en: '' }, video: '' });
+          c.events.unshift({ id: uid(), slug: '', cat: Object.keys(cats)[0], venue: '', names: '', city: '', cover: '', photos: [], title: { ro: '', en: '' }, date: { ro: '', en: '' }, intro: { ro: '', en: '' }, video: '' });
           S.edit = 0; markDirty(); render();
         } }, '+ Eveniment nou')),
       h('p', { class: 'hint', text: 'Fiecare eveniment are pagina lui. Ordinea de aici e ordinea de pe site.' }),

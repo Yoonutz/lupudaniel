@@ -117,6 +117,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 @media (max-width: 560px) { .stats, .stats.four { grid-template-columns: 1fr; } }
 
 /* Event video */
+.seo-preview { margin: 0 0 20px; } .seo-preview code { word-break: break-all; font-size: 12px; }
 .hint.ok { color: var(--ok); margin: 0 0 10px; }
 .hint.bad { color: var(--danger); margin: 0; }
 .video-thumb { display: block; width: 240px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; }
