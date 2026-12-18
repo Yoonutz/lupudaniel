@@ -49,7 +49,21 @@ const TEXT_FIXES = [
   ["Unde vrei să mergi?", "Unde vreți să mergeți?"],
   ["Fiecare eveniment are povestea lui. Alege unul și intră în ziua respectivă.", "Fiecare eveniment are povestea lui. Alegeți unul și intrați în ziua respectivă."],
   ["Ce să întrebi înainte să semnezi, ca să nu ai surprize după nuntă.", "Ce să întrebați înainte să semnați, ca să nu aveți surprize după nuntă."],
+  // FAQ answers (Ionut, 2026-12-18): delivery 2-3 weeks, shy couples = documentary + posing
+  ["(De confirmat cu Dan) Termenul de livrare și numărul aproximativ de fotografii.", "Fotografiile editate le primiți în 2-3 săptămâni de la eveniment."],
+  ["(To confirm with Dan) Delivery time and approximate number of photos.", "You get the edited photos 2-3 weeks after the event."],
+  ["Deloc. Stilul meu este documentar, așa că nu trebuie să pozați. Majoritatea cuplurilor uită de mine după primele minute.", "Deloc. Lucrez și documentar, și cu posing. Cea mai mare parte a zilei o surprind natural, fără să vă cer să pozați. La portrete vă ghidez eu, pas cu pas, așa că nu trebuie să știți cum să stați. Majoritatea cuplurilor uită de mine după primele minute."],
+  ["Not at all. My style is documentary: you don't need to pose. Most couples forget I'm there after the first few minutes.", "Not at all. I shoot both documentary and posed photos. Most of the day I capture naturally, without asking you to pose. For portraits I guide you step by step, so you don't need to know how to stand. Most couples forget I'm there after the first few minutes."],
 ];
+// FAQ items removed by Ionut (2026-12-18). Dropped on read only while the answer is the old
+// text, so an admin tab opened before the change cannot bring them back, but Dan can re-add one.
+const FAQ_REMOVED = new Set([
+  "Albumul tipărit, ședințele suplimentare (after-wedding, Trash The Dress) și al doilea fotograf sunt opționale și se plătesc separat.",
+]);
+function dropRemovedFaq(saved) {
+  if (Array.isArray(saved.faq)) saved.faq = saved.faq.filter(f => !(f && f.a && FAQ_REMOVED.has(f.a.ro)));
+  return saved;
+}
 // Blog posts rewritten in Dan's own voice (2026-11-02). Swapped in on read only while the
 // saved post still has the old first paragraph, so anything Dan edits in the admin wins.
 function upgradePosts(saved) {
@@ -78,7 +92,7 @@ export async function getContent(env, ctx) {
     const put = cache.put(CONTENT_URL, res).catch(() => {});
     ctx ? ctx.waitUntil(put) : await put;
   }
-  if (saved) saved = upgradePosts(fixText(saved));
+  if (saved) saved = dropRemovedFaq(upgradePosts(fixText(saved)));
   const data = saved ? { ...SEED, ...saved } : SEED;
   // Old saves still carry the sample reviews; show the real ones from the seed instead
   if (saved && /"(Exemplu|Sample) · /.test(JSON.stringify(saved.testimonials || ""))) data.testimonials = SEED.testimonials;
