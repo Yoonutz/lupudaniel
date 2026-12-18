@@ -567,16 +567,6 @@
   },
   {
    "q": {
-    "ro": "Ce nu este inclus în ofertă?",
-    "en": "What isn't included in the quote?"
-   },
-   "a": {
-    "ro": "Albumul tipărit, ședințele suplimentare (after-wedding, Trash The Dress) și al doilea fotograf sunt opționale și se plătesc separat.",
-    "en": "Printed albums, extra sessions (after-wedding, Trash The Dress) and a second photographer are optional and charged separately."
-   }
-  },
-  {
-   "q": {
     "ro": "Vă deplasați și în afara Brașovului?",
     "en": "Do you travel outside Brașov?"
    },
@@ -591,8 +581,8 @@
     "en": "We're shy in front of the camera. Is that a problem?"
    },
    "a": {
-    "ro": "Deloc. Stilul meu este documentar, așa că nu trebuie să pozați. Majoritatea cuplurilor uită de mine după primele minute.",
-    "en": "Not at all. My style is documentary: you don't need to pose. Most couples forget I'm there after the first few minutes."
+    "ro": "Deloc. Lucrez și documentar, și cu posing. Cea mai mare parte a zilei o surprind natural, fără să vă cer să pozați. La portrete vă ghidez eu, pas cu pas, așa că nu trebuie să știți cum să stați. Majoritatea cuplurilor uită de mine după primele minute.",
+    "en": "Not at all. I shoot both documentary and posed photos. Most of the day I capture naturally, without asking you to pose. For portraits I guide you step by step, so you don't need to know how to stand. Most couples forget I'm there after the first few minutes."
    }
   },
   {
@@ -601,8 +591,8 @@
     "en": "When do we get the photos?"
    },
    "a": {
-    "ro": "(De confirmat cu Dan) Termenul de livrare și numărul aproximativ de fotografii.",
-    "en": "(To confirm with Dan) Delivery time and approximate number of photos."
+    "ro": "Fotografiile editate le primiți în 2-3 săptămâni de la eveniment.",
+    "en": "You get the edited photos 2-3 weeks after the event."
    }
   },
   {

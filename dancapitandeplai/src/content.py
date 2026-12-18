@@ -332,22 +332,20 @@ POSTS = [
     },
 ]
 
-# FAQ. Answers marked (de confirmat) still need Dan's input.
+# FAQ.
 FAQ = {
     "ro": [
         ("Cum se stabilește oferta?", "Nu am pachete fixe. Oferta depinde de durată, de locație și de ce vă doriți. Scrieți-mi data și locul, iar eu vă trimit o ofertă personalizată."),
-        ("Ce nu este inclus în ofertă?", "Albumul tipărit, ședințele suplimentare (after-wedding, Trash The Dress) și al doilea fotograf sunt opționale și se plătesc separat."),
         ("Vă deplasați și în afara Brașovului?", "Da, merg oriunde vreți voi. Pentru evenimentele din afara Brașovului, transportul și cazarea se plătesc separat."),
-        ("Suntem timizi în fața aparatului. E o problemă?", "Deloc. Stilul meu este documentar, așa că nu trebuie să pozați. Majoritatea cuplurilor uită de mine după primele minute."),
-        ("Când primim fotografiile?", "(De confirmat cu Dan) Termenul de livrare și numărul aproximativ de fotografii."),
+        ("Suntem timizi în fața aparatului. E o problemă?", "Deloc. Lucrez și documentar, și cu posing. Cea mai mare parte a zilei o surprind natural, fără să vă cer să pozați. La portrete vă ghidez eu, pas cu pas, așa că nu trebuie să știți cum să stați. Majoritatea cuplurilor uită de mine după primele minute."),
+        ("Când primim fotografiile?", "Fotografiile editate le primiți în 2-3 săptămâni de la eveniment."),
         ("Cum rezervăm data?", "Scrieți-mi pe WhatsApp sau pe email data și locul. Stabilim o discuție, apoi confirmăm data."),
     ],
     "en": [
         ("How is the quote worked out?", "I don't do fixed packages. The quote depends on hours, location and what you'd like. Send me your date and place and I'll send you a tailored quote."),
-        ("What isn't included in the quote?", "Printed albums, extra sessions (after-wedding, Trash The Dress) and a second photographer are optional and charged separately."),
         ("Do you travel outside Brașov?", "Yes, I'll go wherever you want. For events outside Brașov, travel and accommodation are charged separately."),
-        ("We're shy in front of the camera. Is that a problem?", "Not at all. My style is documentary: you don't need to pose. Most couples forget I'm there after the first few minutes."),
-        ("When do we get the photos?", "(To confirm with Dan) Delivery time and approximate number of photos."),
+        ("We're shy in front of the camera. Is that a problem?", "Not at all. I shoot both documentary and posed photos. Most of the day I capture naturally, without asking you to pose. For portraits I guide you step by step, so you don't need to know how to stand. Most couples forget I'm there after the first few minutes."),
+        ("When do we get the photos?", "You get the edited photos 2-3 weeks after the event."),
         ("How do we book a date?", "Message me on WhatsApp or email with your date and place. We'll have a quick chat, then confirm the date."),
     ],
 }
