@@ -1127,8 +1127,20 @@ var TEXT_FIXES = [
   ["Albums, extra sessions and a second photographer are extra.", "Albums, extra sessions and a second photographer are optional and charged separately."],
   ["Unde vrei s\u0103 mergi?", "Unde vre\u021Bi s\u0103 merge\u021Bi?"],
   ["Fiecare eveniment are povestea lui. Alege unul \u0219i intr\u0103 \xEEn ziua respectiv\u0103.", "Fiecare eveniment are povestea lui. Alege\u021Bi unul \u0219i intra\u021Bi \xEEn ziua respectiv\u0103."],
-  ["Ce s\u0103 \xEEntrebi \xEEnainte s\u0103 semnezi, ca s\u0103 nu ai surprize dup\u0103 nunt\u0103.", "Ce s\u0103 \xEEntreba\u021Bi \xEEnainte s\u0103 semna\u021Bi, ca s\u0103 nu ave\u021Bi surprize dup\u0103 nunt\u0103."]
+  ["Ce s\u0103 \xEEntrebi \xEEnainte s\u0103 semnezi, ca s\u0103 nu ai surprize dup\u0103 nunt\u0103.", "Ce s\u0103 \xEEntreba\u021Bi \xEEnainte s\u0103 semna\u021Bi, ca s\u0103 nu ave\u021Bi surprize dup\u0103 nunt\u0103."],
+  // FAQ answers (Ionut, 2026-12-18): delivery 2-3 weeks, shy couples = documentary + posing
+  ["(De confirmat cu Dan) Termenul de livrare \u0219i num\u0103rul aproximativ de fotografii.", "Fotografiile editate le primi\u021Bi \xEEn 2-3 s\u0103pt\u0103m\xE2ni de la eveniment."],
+  ["(To confirm with Dan) Delivery time and approximate number of photos.", "You get the edited photos 2-3 weeks after the event."],
+  ["Deloc. Stilul meu este documentar, a\u0219a c\u0103 nu trebuie s\u0103 poza\u021Bi. Majoritatea cuplurilor uit\u0103 de mine dup\u0103 primele minute.", "Deloc. Lucrez \u0219i documentar, \u0219i cu posing. Cea mai mare parte a zilei o surprind natural, f\u0103r\u0103 s\u0103 v\u0103 cer s\u0103 poza\u021Bi. La portrete v\u0103 ghidez eu, pas cu pas, a\u0219a c\u0103 nu trebuie s\u0103 \u0219ti\u021Bi cum s\u0103 sta\u021Bi. Majoritatea cuplurilor uit\u0103 de mine dup\u0103 primele minute."],
+  ["Not at all. My style is documentary: you don't need to pose. Most couples forget I'm there after the first few minutes.", "Not at all. I shoot both documentary and posed photos. Most of the day I capture naturally, without asking you to pose. For portraits I guide you step by step, so you don't need to know how to stand. Most couples forget I'm there after the first few minutes."]
 ];
+var FAQ_REMOVED = /* @__PURE__ */ new Set([
+  "Albumul tip\u0103rit, \u0219edin\u021Bele suplimentare (after-wedding, Trash The Dress) \u0219i al doilea fotograf sunt op\u021Bionale \u0219i se pl\u0103tesc separat."
+]);
+function dropRemovedFaq(saved) {
+  if (Array.isArray(saved.faq)) saved.faq = saved.faq.filter((f) => !(f && f.a && FAQ_REMOVED.has(f.a.ro)));
+  return saved;
+}
 function upgradePosts(saved) {
   if (!Array.isArray(saved.posts)) return saved;
   saved.posts = saved.posts.map((p) => {
@@ -1156,7 +1168,7 @@ async function getContent(env, ctx) {
     });
     ctx ? ctx.waitUntil(put) : await put;
   }
-  if (saved) saved = upgradePosts(fixText(saved));
+  if (saved) saved = dropRemovedFaq(upgradePosts(fixText(saved)));
   const data = saved ? { ...seed_default, ...saved } : seed_default;
   if (saved && /"(Exemplu|Sample) · /.test(JSON.stringify(saved.testimonials || ""))) data.testimonials = seed_default.testimonials;
   memo = { at: Date.now(), data };
@@ -1999,6 +2011,7 @@ p { margin: 0 0 1em; }
 .gallery.masonry .mcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .gallery.masonry a { margin: 0; aspect-ratio: var(--ar, 3 / 4); }
 .gallery.masonry a.is-new { animation: mfade .6s ease both; }
+.gallery.masonry figure { height: 100%; }
 .gallery.masonry img { height: 100%; aspect-ratio: auto; object-fit: cover; object-position: 50% 32%; }
 .gallery .mstage { display: none; }
 @keyframes mfade { from { opacity: 0; } to { opacity: 1; } }
