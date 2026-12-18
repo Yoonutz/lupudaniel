@@ -1999,7 +1999,8 @@ p { margin: 0 0 1em; }
 .gallery.masonry .mcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .gallery.masonry a { margin: 0; aspect-ratio: var(--ar, 3 / 4); }
 .gallery.masonry a.is-new { animation: mfade .6s ease both; }
-.gallery.masonry img { height: 100%; aspect-ratio: auto; object-fit: cover; object-position: 50% 32%; }
+/* Photo fills its tile exactly, so all gaps are the same 8px */
+.gallery.masonry img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; object-position: 50% 32%; }
 .gallery .mstage { display: none; }
 @keyframes mfade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .gallery.masonry a.is-new { animation: none; } }
