@@ -467,7 +467,7 @@
         h('button', { class: 'btn btn-danger', onclick: function () { removeAt(c.events, S.edit, { title: 'Ștergi tot evenimentul „' + (ev.title.ro || '') + '”?', img: ev.cover || ev.photos[0], text: 'Se șterg pagina evenimentului și toate cele ' + ev.photos.length + ' poze ale lui, imediat și de pe site. Nu se poate anula.', ok: 'Da, șterge evenimentul' }, function () { S.edit = null; }); } }, 'Șterge evenimentul'),
       ];
     }
-    return [pageHeroPanel(), h('div', { class: 'panel' },
+    return h('div', { class: 'panel' },
       h('div', { class: 'panel-head' }, h('h2', { text: 'Evenimente (' + c.events.length + ')' }),
         h('button', { class: 'btn btn-primary btn-sm', onclick: function () {
           c.events.unshift({ id: uid(), slug: '', cat: Object.keys(cats)[0], venue: '', names: '', city: '', cover: '', photos: [], title: { ro: '', en: '' }, date: { ro: '', en: '' }, intro: { ro: '', en: '' }, video: '' });
@@ -482,22 +482,29 @@
             h('button', { class: 'btn btn-sm', 'aria-label': 'Mută sus', onclick: function () { move(c.events, i, -1); } }, '↑'),
             h('button', { class: 'btn btn-sm', 'aria-label': 'Mută jos', onclick: function () { move(c.events, i, 1); } }, '↓'),
             h('button', { class: 'btn btn-sm', onclick: function () { S.edit = i; render(); window.scrollTo(0, 0); } }, 'Editează')));
-      })))];
+      })));
   }
 
-  // Header photo of the public Portofoliu page (Dan, 2026-12-18). One photo for computers, one
-  // for phones. Not chosen = the site uses hero photo no. 2, as before.
-  var heroSlotKeys = { desktop: {}, mobile: {} };
-  function pageHeroPanel() {
-    var c = S.content;
+  // Big header photo of an inner page (Dan, 2026-12-18). One photo for computers, one for
+  // phones. Not chosen = the site uses hero photo no. n+1, as before. Same n as render.js.
+  var PAGE_HEROES = {
+    events: { key: 'portfolio', n: 1, name: 'Portofoliu', url: '/portofoliu/' },
+    blog: { key: 'blog', n: 2, name: 'Blog', url: '/blog/' },
+    faq: { key: 'faq', n: 3, name: 'Întrebări', url: '/intrebari-frecvente/' },
+    contact: { key: 'contact', n: 4, name: 'Contact', url: '/contact/' },
+  };
+  var heroSlotKeys = {};
+  function pageHeroPanel(pg) {
+    var c = S.content, n = pg.n, no = n + 1;
     c.page_hero = c.page_hero || {};
-    var ph = c.page_hero.portfolio = c.page_hero.portfolio || { desktop: '', mobile: '' };
+    var ph = c.page_hero[pg.key] = c.page_hero[pg.key] || { desktop: '', mobile: '' };
+    var keys = heroSlotKeys[pg.key] = heroSlotKeys[pg.key] || { desktop: {}, mobile: {} };
     function slot(kind, label, hint) {
       var list = (c.hero && c.hero[kind]) || [];
-      var fallback = list.length ? list[1 % list.length] : (kind === 'mobile' && c.hero.desktop.length ? c.hero.desktop[1 % c.hero.desktop.length] : '');
+      var fallback = list.length ? list[n % list.length] : (kind === 'mobile' && c.hero.desktop.length ? c.hero.desktop[n % c.hero.desktop.length] : '');
       if (kind === 'mobile' && !ph.mobile && ph.desktop) fallback = ph.desktop;
       var src = ph[kind] || fallback, own = !!ph[kind];
-      var pend = pendingTiles(heroSlotKeys[kind]);
+      var pend = pendingTiles(keys[kind]);
       var tile = pend.length ? pend[pend.length - 1] : h('div', { class: 'thumb' + (justLive[src] ? ' is-' + justLive[src] : '') },
         src ? h('img', { src: small(src), alt: '', loading: 'lazy' }) : null,
         justLive[src] ? h('span', { class: 'live-badge', text: justLive[src] === 'live' ? '✓ Live pe site' : 'Se salvează…' }) : null);
@@ -506,19 +513,19 @@
         h('strong', { text: label }),
         h('small', { text: own ? 'Poza aleasă de tine.' : hint }),
         h('div', { class: 'slot-acts' },
-          h('button', { class: 'btn btn-sm', onclick: function () { pickFiles(false, function (r) { if (r[0]) { dims[r[0].url] = r[0]; ph[kind] = r[0].url; } }, heroSlotKeys[kind]); } }, 'Încarcă poză'),
+          h('button', { class: 'btn btn-sm', onclick: function () { pickFiles(false, function (r) { if (r[0]) { dims[r[0].url] = r[0]; ph[kind] = r[0].url; } }, keys[kind]); } }, 'Încarcă poză'),
           h('button', { class: 'btn btn-sm', onclick: function () { albumPicker(null, function (s2) { ph[kind] = s2; justLive[s2] = 'saving'; }); } }, 'Din albume'),
           own ? h('button', { class: 'btn btn-sm btn-danger', onclick: function () {
-            askDelete({ title: 'Revii la poza din Hero?', img: ph[kind], text: 'Pe pagina Portofoliu apare iar poza nr. 2 din Hero. Poza ta rămâne în album, dacă e acolo.', ok: 'Da, revino' }, function () { ph[kind] = ''; markDirty(); render(); saveNow(); });
+            askDelete({ title: 'Revii la poza din Hero?', img: ph[kind], text: 'Pe pagina ' + pg.name + ' apare iar poza nr. ' + no + ' din Hero. Poza ta rămâne în album, dacă e acolo.', ok: 'Da, revino' }, function () { ph[kind] = ''; markDirty(); render(); saveNow(); });
           } }, 'Revino la Hero') : null));
     }
     return h('div', { class: 'panel' },
-      h('div', { class: 'panel-head' }, h('h2', { text: 'Poza mare de sus a paginii Portofoliu' }),
-        h('a', { class: 'btn btn-sm', href: '/portofoliu/', target: '_blank' }, 'Vezi pe site')),
+      h('div', { class: 'panel-head' }, h('h2', { text: 'Poza mare de sus a paginii ' + pg.name }),
+        h('a', { class: 'btn btn-sm', href: pg.url, target: '_blank' }, 'Vezi pe site')),
       h('p', { class: 'hint', text: 'Încarcă o poză nouă sau alege una din albume. Se schimbă imediat pe site.' }),
       h('div', { class: 'singles hero-slots' },
-        slot('desktop', 'Pe calculator', 'Acum: poza nr. 2 din Hero desktop. Recomandat: poză orizontală.'),
-        slot('mobile', 'Pe telefon', ph.desktop ? 'Acum: aceeași poză ca pe calculator. Recomandat: poză verticală.' : 'Acum: poza nr. 2 din Hero mobil. Recomandat: poză verticală.')));
+        slot('desktop', 'Pe calculator', 'Acum: poza nr. ' + no + ' din Hero desktop. Recomandat: poză orizontală.'),
+        slot('mobile', 'Pe telefon', ph.desktop ? 'Acum: aceeași poză ca pe calculator. Recomandat: poză verticală.' : 'Acum: poza nr. ' + no + ' din Hero mobil. Recomandat: poză verticală.')));
   }
 
   function blogTab() {
@@ -973,6 +980,7 @@
     saveBtn = h('button', { class: 'btn btn-primary', onclick: saveNow }, 'Salvează');
     topSave = h('button', { class: 'btn btn-sm top-save', onclick: saveNow }, 'Salvează');
     var body = { stats: statsTab, hero: heroTab, page: pageTab, events: eventsTab, blog: blogTab, faq: faqTab, contact: contactTab, storage: storageTab }[S.tab]();
+    if (PAGE_HEROES[S.tab] && S.edit == null) body = [pageHeroPanel(PAGE_HEROES[S.tab])].concat(body);
     app.innerHTML = '';
     add(app, [
       h('header', { class: 'topbar' },
