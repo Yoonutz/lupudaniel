@@ -1021,6 +1021,146 @@ var posts_v2_default = {
   }
 };
 
+// src/worker/post-photos.json
+var post_photos_default = {
+  "pregatirile-de-dimineata": {
+    photos: [
+      "/media/5b4552ca1f6aa01d242b71c9.jpg",
+      "/media/d3be25f93a791060cca691e1.jpg",
+      "/media/948963303ae87186912818f8.jpg"
+    ],
+    photoAlt: {
+      "/media/5b4552ca1f6aa01d242b71c9.jpg": {
+        ro: "Mireasa \xEE\u0219i aranjeaz\u0103 voalul la preg\u0103tirile de diminea\u021B\u0103, nunt\u0103 \xEEn Bra\u0219ov",
+        en: "The bride fixing her veil while getting ready on the wedding morning, Bra\u0219ov"
+      },
+      "/media/d3be25f93a791060cca691e1.jpg": {
+        ro: "Mireasa cu buchetul, l\xE2ng\u0103 o fereastr\u0103 mare, \xEEn lumin\u0103 natural\u0103",
+        en: "The bride with her bouquet by a large window, in natural light"
+      },
+      "/media/948963303ae87186912818f8.jpg": {
+        ro: "Detalii de nunt\u0103: papion de lemn \u0219i butoni, fotografiate la preg\u0103tiri",
+        en: "Wedding details: wooden bow tie and cufflinks, photographed while getting ready"
+      }
+    }
+  },
+  "primul-premiu-selectia-editorilor": {
+    photos: [
+      "/media/e32288b645f93eae44728dd6.jpg",
+      "/media/b2e2ae10d07ee72fba034ea3.jpg",
+      "/media/67ed130219fa59982a0b64f0.jpg"
+    ],
+    photoAlt: {
+      "/media/e32288b645f93eae44728dd6.jpg": {
+        ro: "\xCEmbr\u0103\u021Bi\u0219are spontan\u0103 a mirilor, fotografie de nunt\u0103 alb-negru, nimic regizat",
+        en: "A spontaneous hug between the newlyweds, black and white wedding photo, nothing staged"
+      },
+      "/media/b2e2ae10d07ee72fba034ea3.jpg": {
+        ro: "Mireasa r\xE2de cu c\xE2inele ei \xEEn ziua nun\u021Bii, moment real",
+        en: "The bride laughing with her dog on the wedding day, a real moment"
+      },
+      "/media/67ed130219fa59982a0b64f0.jpg": {
+        ro: "Mirii se \u021Bin de m\xE2n\u0103 pe o strad\u0103 din centrul vechi al Bra\u0219ovului",
+        en: "The couple holding hands on a street in Bra\u0219ov's old town"
+      }
+    }
+  },
+  "nunta-felicia-calin-conacul-albert": {
+    photos: [
+      "/media/d58bb2367c2e78b52e2e6833.jpg",
+      "/media/2f0d0464b51a44d8495e56fb.jpg",
+      "/media/9b072b344fab5b198a81babc.jpg",
+      "/media/23e7c855745ab4e164537dcb.jpg"
+    ],
+    photoAlt: {
+      "/media/d58bb2367c2e78b52e2e6833.jpg": {
+        ro: "Felicia \u0219i C\u0103lin r\xE2d \xEEmpreun\u0103, nunta de la Conacul Albert",
+        en: "Felicia and C\u0103lin laughing together, their wedding at Conacul Albert"
+      },
+      "/media/2f0d0464b51a44d8495e56fb.jpg": {
+        ro: "Felicia \u0219i C\u0103lin, c\xE2teva minute doar pentru ei, \xEEn gr\u0103din\u0103",
+        en: "Felicia and C\u0103lin taking a few minutes just for themselves in the garden"
+      },
+      "/media/9b072b344fab5b198a81babc.jpg": {
+        ro: "Mirii \xEEn sala preg\u0103tit\u0103 de petrecere la Conacul Albert",
+        en: "The couple in the decorated reception hall at Conacul Albert"
+      },
+      "/media/23e7c855745ab4e164537dcb.jpg": {
+        ro: "\u0218edin\u021B\u0103 Trash The Dress pe un deal de l\xE2ng\u0103 Bra\u0219ov",
+        en: "Trash The Dress session on a hill near Bra\u0219ov"
+      }
+    }
+  },
+  "alb-negru": {
+    photos: [
+      "/media/190d9e06a0e9043519ca635b.jpg",
+      "/media/d951705b92b5e687c603cd6e.jpg",
+      "/media/52d1088fc01690d357373146.jpg"
+    ],
+    photoAlt: {
+      "/media/190d9e06a0e9043519ca635b.jpg": {
+        ro: "Tat\u0103 \u0219i mam\u0103 cu bebelu\u0219ul \xEEn bra\u021Be, l\xE2ng\u0103 fereastr\u0103, fotografie alb-negru",
+        en: "Dad and mum holding their baby by the window, black and white photo"
+      },
+      "/media/d951705b92b5e687c603cd6e.jpg": {
+        ro: "S\u0103rutul mirilor la cununia civil\u0103, fotografie alb-negru",
+        en: "The couple's kiss at their civil wedding, black and white photo"
+      },
+      "/media/52d1088fc01690d357373146.jpg": {
+        ro: "Mirii r\xE2d \xEEn p\u0103dure, portret de nunt\u0103 alb-negru",
+        en: "The couple laughing in the forest, black and white wedding portrait"
+      }
+    }
+  },
+  "botez-fara-poze-regizate": {
+    photos: [
+      "/media/336de74658ee10aa741cc8ad.jpg",
+      "/media/3c1cbdd528c4ae340bcdecc7.jpg",
+      "/media/c25b190a2ac05eaa5353dffd.jpg",
+      "/media/8ef31cd7add1284439164aa8.jpg"
+    ],
+    photoAlt: {
+      "/media/336de74658ee10aa741cc8ad.jpg": {
+        ro: "Mama \xEE\u0219i s\u0103rut\u0103 bebelu\u0219ul \xEEn ziua botezului, f\u0103r\u0103 poze regizate",
+        en: "A mum kissing her baby on the christening day, no staged photos"
+      },
+      "/media/3c1cbdd528c4ae340bcdecc7.jpg": {
+        ro: "Momentul botezului \xEEn biseric\u0103, \xEEn lumina de la ferestre, f\u0103r\u0103 bli\u021B",
+        en: "The christening moment in church, in window light, no flash"
+      },
+      "/media/c25b190a2ac05eaa5353dffd.jpg": {
+        ro: "Fr\u0103\u021Biorul z\xE2mbe\u0219te l\xE2ng\u0103 bebelu\u0219, preg\u0103tiri de botez acas\u0103",
+        en: "Big brother smiling next to the baby, getting ready for the christening at home"
+      },
+      "/media/8ef31cd7add1284439164aa8.jpg": {
+        ro: "Bebelu\u0219 care doarme lini\u0219tit, \u0219edin\u021B\u0103 foto acas\u0103",
+        en: "A baby sleeping peacefully, photo session at home"
+      }
+    }
+  },
+  "workshop-fotografie-de-nunta": {
+    photos: [
+      "/media/22436e878682a2f4568763e3.jpg",
+      "/media/62d88080a0291e7977961b0c.jpg",
+      "/media/36bc321dd5c34b70c546b3bc.jpg"
+    ],
+    photoAlt: {
+      "/media/22436e878682a2f4568763e3.jpg": {
+        ro: "Mirii pe un trunchi de copac \xEEntr-o p\u0103dure de brazi l\xE2ng\u0103 Bra\u0219ov",
+        en: "The couple on a fallen tree in a pine forest near Bra\u0219ov"
+      },
+      "/media/62d88080a0291e7977961b0c.jpg": {
+        ro: "Mirii pe un deal deschis, deasupra Bra\u0219ovului, spre sear\u0103",
+        en: "The couple on an open hill above Bra\u0219ov, towards evening"
+      },
+      "/media/36bc321dd5c34b70c546b3bc.jpg": {
+        ro: "Mirii \xEEntr-un lan de floarea-soarelui, culori calde",
+        en: "The couple in a sunflower field, warm colours"
+      }
+    }
+  }
+};
+
 // src/worker/photoseo.js
 var slugify = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 var KIND = {
@@ -1150,6 +1290,14 @@ function upgradePosts(saved) {
   });
   return saved;
 }
+function addPostPhotos(saved) {
+  if (!Array.isArray(saved.posts)) return saved;
+  saved.posts = saved.posts.map((p) => {
+    const d = post_photos_default[p.slug];
+    return d && !Array.isArray(p.photos) ? { ...p, photos: d.photos, photoAlt: { ...d.photoAlt, ...p.photoAlt || {} } } : p;
+  });
+  return saved;
+}
 function fixText(saved) {
   let s = JSON.stringify(saved);
   for (const [a, b] of TEXT_FIXES) s = s.split(JSON.stringify(a).slice(1, -1)).join(JSON.stringify(b).slice(1, -1));
@@ -1168,7 +1316,7 @@ async function getContent(env, ctx) {
     });
     ctx ? ctx.waitUntil(put) : await put;
   }
-  if (saved) saved = dropRemovedFaq(upgradePosts(fixText(saved)));
+  if (saved) saved = addPostPhotos(dropRemovedFaq(upgradePosts(fixText(saved))));
   const data = saved ? { ...seed_default, ...saved } : seed_default;
   if (saved && /"(Exemplu|Sample) · /.test(JSON.stringify(saved.testimonials || ""))) data.testimonials = seed_default.testimonials;
   memo = { at: Date.now(), data };
@@ -1300,6 +1448,12 @@ function uniqueSlugs(items) {
   }
   return items;
 }
+function postPhotos(p) {
+  const photos = [...new Set(imgList(p.photos, 40))], alt = {};
+  const given = p.photoAlt && typeof p.photoAlt === "object" ? p.photoAlt : {};
+  for (const s of photos) if (given[s]) alt[s] = bi(given[s], 200);
+  return { photos, photoAlt: alt };
+}
 function cleanContent(c, base) {
   const out = { ...base };
   if (c.hero) out.hero = {
@@ -1333,7 +1487,10 @@ function cleanContent(c, base) {
     date: /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
     title: bi(p.title, 160),
     excerpt: bi(p.excerpt, 400),
-    body: biList(p.body, 4e3, 60)
+    body: biList(p.body, 4e3, 60),
+    // Photos shown between the paragraphs. An admin tab from before this field existed sends
+    // no list: leave it out then, so the default photos are not lost.
+    ...Array.isArray(p.photos) ? postPhotos(p) : {}
   })));
   if (c.tiles) out.tiles = list(base.tiles, 10).map((t2) => {
     const m = list(c.tiles, 10).find((x2) => x2 && x2.key === t2.key);
@@ -2652,9 +2809,32 @@ function proseBlock(x2) {
   if (m) return `<figure class="post-photo">${img(m[2], m[1], { sizes: "(min-width: 800px) 760px, 100vw" })}</figure>`;
   return `<p>${linkify(e(s))}</p>`;
 }
+function postFigures(c, p, lang) {
+  const photos = Array.isArray(p.photos) ? p.photos : [];
+  const alts = p.photoAlt || {};
+  return photos.map((src, k) => {
+    const ev = (c.events || []).find((x2) => (x2.photos || []).includes(src) || x2.cover === src);
+    const alt = t(alts[src], lang) || (ev ? photoAlt(ev, lang, 0) : `${t(p.title, lang)} \xB7 ${k + 1}`);
+    return `<figure class="post-photo">${img(ev ? photoSrc(ev, src) : src, alt, { sizes: "(min-width: 800px) 760px, 100vw" })}</figure>`;
+  });
+}
+function withPhotos(blocks, figs) {
+  const out = blocks.map((b) => [proseBlock(b)]);
+  if (!figs.length) return out.flat().join("");
+  const isText = (b) => {
+    const s = String(b || "").trim();
+    return s && !s.startsWith("## ") && !s.startsWith("![");
+  };
+  let spots = blocks.map((b, i) => i).filter((i) => i < blocks.length - 1 && isText(blocks[i]));
+  if (!spots.length) spots = [blocks.length - 1];
+  if (spots[0] < 0) return figs.join("") + out.flat().join("");
+  const m = spots.length, n = figs.length;
+  figs.forEach((f, k) => out[spots[Math.min(m - 1, Math.floor((k + 1) * m / (n + 1)))]].push(f));
+  return out.flat().join("");
+}
 function post(c, lang, i) {
   const p = c.posts[i], ui = UI[lang];
-  const paras = (t(p.body, lang) || []).map(proseBlock).join("");
+  const paras = withPhotos(t(p.body, lang) || [], postFigures(c, p, lang));
   const body = `
 <article>
   ${banner({ ...p.cover ? { src: p.cover } : heroPick(c, 2), eyebrow: `<time datetime="${e(p.date)}">${fmtDate(p.date, lang)}</time>`, title: t(p.title, lang), intro: t(p.excerpt, lang) })}

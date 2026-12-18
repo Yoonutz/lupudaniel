@@ -290,13 +290,14 @@
         h('div', { class: 'tools' },
           h('button', { class: 'icon-btn', title: 'Mută stânga', 'aria-label': 'Mută stânga', onclick: function () { move(list, i, -1); } }, '←'),
           opts.cover ? h('button', { class: 'icon-btn', title: 'Setează copertă', 'aria-label': 'Setează copertă', onclick: function () { opts.setCover(src); markDirty(); render(); } }, '★') : null,
-          h('button', { class: 'icon-btn', title: 'Șterge', 'aria-label': 'Șterge', onclick: function () { removeAt(list, i, { title: 'Ștergi poza?', img: src, text: 'Poza dispare imediat și de pe site. Nu se poate anula.' }); } }, '×'),
+          h('button', { class: 'icon-btn', title: 'Șterge', 'aria-label': 'Șterge', onclick: function () { removeAt(list, i, opts.del ? opts.del(src) : { title: 'Ștergi poza?', img: src, text: 'Poza dispare imediat și de pe site. Nu se poate anula.' }); } }, '×'),
           h('button', { class: 'icon-btn', title: 'Mută dreapta', 'aria-label': 'Mută dreapta', onclick: function () { move(list, i, 1); } }, '→'))));
     });
     pendingTiles(list).forEach(function (t) { grid.appendChild(t); });
     grid.appendChild(h('button', { class: 'add-tile', onclick: function () {
       pickFiles(true, function (res) { res.forEach(function (r) { dims[r.url] = r; list.push(r.url); }); }, list);
-    } }, '+ Adaugă poze'));
+    } }, opts.addText || '+ Adaugă poze'));
+    if (opts.more) grid.appendChild(opts.more);
     sortable(grid, list);
     return [h('p', { class: 'hint drag', text: 'Trage o poză ca să-i schimbi locul. Totul se salvează singur și apare pe site.' }), grid];
   }
@@ -501,13 +502,14 @@
           bilingual('Rezumat (apare în listă)', p, 'excerpt', { area: true }),
           paragraphs('Conținut', p, 'body')),
         h('div', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h2', { text: 'Copertă' })), coverBox),
+        postPhotosPanel(p),
         h('button', { class: 'btn btn-danger', onclick: function () { removeAt(c.posts, S.edit, { title: 'Ștergi articolul?', img: p.cover }, function () { S.edit = null; }); } }, 'Șterge articolul'),
       ];
     }
     return h('div', { class: 'panel' },
       h('div', { class: 'panel-head' }, h('h2', { text: 'Articole (' + c.posts.length + ')' }),
         h('button', { class: 'btn btn-primary btn-sm', onclick: function () {
-          c.posts.unshift({ id: uid(), slug: '', cover: '', date: new Date().toISOString().slice(0, 10), title: { ro: '', en: '' }, excerpt: { ro: '', en: '' }, body: { ro: [], en: [] } });
+          c.posts.unshift({ id: uid(), slug: '', cover: '', date: new Date().toISOString().slice(0, 10), title: { ro: '', en: '' }, excerpt: { ro: '', en: '' }, body: { ro: [], en: [] }, photos: [], photoAlt: {} });
           S.edit = 0; markDirty(); render();
         } }, '+ Articol nou')),
       h('div', { class: 'items' }, c.posts.map(function (p, i) {
@@ -516,6 +518,58 @@
           h('div', { class: 'meta' }, h('strong', { text: p.title.ro || '(fără titlu)' }), h('small', { text: p.date })),
           h('div', { class: 'acts' }, h('button', { class: 'btn btn-sm', onclick: function () { S.edit = i; render(); window.scrollTo(0, 0); } }, 'Editează')));
       })));
+  }
+
+  // Photos inside a blog post: picked from the albums or uploaded. The site spreads them
+  // between the paragraphs, in this order (Dan, 2026-12-18).
+  function postPhotosPanel(p) {
+    if (!Array.isArray(p.photos)) p.photos = [];
+    var pickBtn = h('button', { class: 'add-tile pick-tile-btn', onclick: function () { albumPicker(p); } }, '+ Alege din albume');
+    return h('div', { class: 'panel' },
+      h('div', { class: 'panel-head' }, h('h2', { text: 'Poze în articol (' + p.photos.length + ')' })),
+      h('p', { class: 'hint', text: p.photos.length ? 'Pozele apar printre paragrafe, în ordinea de aici.' : 'Articolul nu are încă poze. Alege câteva din albume (3–4 sunt de ajuns): apar printre paragrafe.' }),
+      imageGrid(p.photos, { addText: '+ Încarcă poze noi', more: pickBtn,
+        del: function (src) { return { title: 'Scoți poza din articol?', img: src, text: 'Poza dispare din articol. În album rămâne.', ok: 'Da, scoate-o' }; } }));
+  }
+  function albumPicker(p) {
+    var evs = (S.content.events || []).filter(function (ev) { return ev.photos && ev.photos.length; });
+    if (!evs.length) return;
+    var sel = [], cur = 0, prev = document.activeElement;
+    var grid = h('div', { class: 'pick-grid' });
+    var addBtn = h('button', { class: 'btn btn-primary', disabled: true, onclick: function () {
+      sel.forEach(function (s) { if (p.photos.indexOf(s) < 0) p.photos.push(s); });
+      close(); markDirty(); render();
+    } }, 'Adaugă');
+    var select = h('select', { 'aria-label': 'Album' });
+    evs.forEach(function (ev, i) { select.appendChild(h('option', { value: String(i), text: (ev.title.ro || 'Album') + ' · ' + ev.photos.length + ' poze' })); });
+    select.addEventListener('change', function () { cur = +select.value; fill(); grid.scrollTop = 0; });
+    function count() { addBtn.disabled = !sel.length; addBtn.textContent = sel.length ? 'Adaugă ' + sel.length + (sel.length === 1 ? ' poză' : ' poze') : 'Adaugă'; }
+    function fill() {
+      grid.textContent = '';
+      evs[cur].photos.forEach(function (src) {
+        var inPost = p.photos.indexOf(src) >= 0;
+        var b = h('button', { class: 'pick' + (inPost ? ' is-in' : '') + (sel.indexOf(src) >= 0 ? ' is-on' : ''), type: 'button', 'aria-pressed': String(sel.indexOf(src) >= 0), disabled: inPost },
+          h('img', { src: small(src), alt: '', loading: 'lazy', draggable: 'false' }),
+          h('span', { class: 'pick-mark', text: inPost ? 'În articol' : '✓' }));
+        b.addEventListener('click', function () {
+          var j = sel.indexOf(src);
+          if (j >= 0) sel.splice(j, 1); else sel.push(src);
+          b.classList.toggle('is-on', j < 0); b.setAttribute('aria-pressed', String(j < 0)); count();
+        });
+        grid.appendChild(b);
+      });
+    }
+    function close() { box.remove(); document.removeEventListener('keydown', onKey); document.documentElement.classList.remove('no-scroll'); if (prev && prev.focus) prev.focus(); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    var box = h('div', { class: 'modal-back', onclick: function (e) { if (e.target === box) close(); } },
+      h('div', { class: 'modal picker', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pick-t' },
+        h('div', { class: 'picker-head' }, h('h2', { id: 'pick-t', text: 'Alege poze din albume' }),
+          h('label', { class: 'f' }, h('span', null, 'Album'), select),
+          h('p', { class: 'hint', text: 'Atinge pozele pe care le vrei. Poți alege din mai multe albume.' })),
+        grid,
+        h('div', { class: 'modal-actions' }, h('button', { class: 'btn', onclick: close }, 'Anulează'), addBtn)));
+    fill(); count();
+    document.body.appendChild(box); document.documentElement.classList.add('no-scroll'); document.addEventListener('keydown', onKey); select.focus();
   }
 
   function faqTab() {

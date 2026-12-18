@@ -445,9 +445,33 @@ function proseBlock(x) {
   return `<p>${linkify(e(s))}</p>`;
 }
 
+// Photos Dan picks for a post (admin → Blog → "Poze în articol") are spread evenly between the
+// text paragraphs, never right after a subheading and not after the closing paragraph.
+// Alt text: the one saved for the post, else the album's own alt, else the post title.
+function postFigures(c, p, lang) {
+  const photos = Array.isArray(p.photos) ? p.photos : [];
+  const alts = p.photoAlt || {};
+  return photos.map((src, k) => {
+    const ev = (c.events || []).find(x => (x.photos || []).includes(src) || x.cover === src);
+    const alt = t(alts[src], lang) || (ev ? photoAlt(ev, lang, 0) : `${t(p.title, lang)} · ${k + 1}`);
+    return `<figure class="post-photo">${img(ev ? photoSrc(ev, src) : src, alt, { sizes: "(min-width: 800px) 760px, 100vw" })}</figure>`;
+  });
+}
+function withPhotos(blocks, figs) {
+  const out = blocks.map(b => [proseBlock(b)]);
+  if (!figs.length) return out.flat().join("");
+  const isText = b => { const s = String(b || "").trim(); return s && !s.startsWith("## ") && !s.startsWith("!["); };
+  let spots = blocks.map((b, i) => i).filter(i => i < blocks.length - 1 && isText(blocks[i]));
+  if (!spots.length) spots = [blocks.length - 1];
+  if (spots[0] < 0) return figs.join("") + out.flat().join("");
+  const m = spots.length, n = figs.length;
+  figs.forEach((f, k) => out[spots[Math.min(m - 1, Math.floor(((k + 1) * m) / (n + 1)))]].push(f));
+  return out.flat().join("");
+}
+
 export function post(c, lang, i) {
   const p = c.posts[i], ui = UI[lang];
-  const paras = (t(p.body, lang) || []).map(proseBlock).join("");
+  const paras = withPhotos(t(p.body, lang) || [], postFigures(c, p, lang));
   const body = `
 <article>
   ${banner({ ...(p.cover ? { src: p.cover } : heroPick(c, 2)), eyebrow: `<time datetime="${e(p.date)}">${fmtDate(p.date, lang)}</time>`, title: t(p.title, lang), intro: t(p.excerpt, lang) })}

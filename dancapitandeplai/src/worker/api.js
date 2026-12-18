@@ -3,6 +3,7 @@ import { googleStats } from "./google.js";
 // Bindings: CONTENT (KV), MAILER (service -> dancapitandeplai-mailer); vars: ADMIN_EMAILS (comma separated).
 import SEED from "./seed.json";
 import POSTS_V2 from "./posts-v2.json";
+import POST_PHOTOS from "./post-photos.json";
 import { photoSrc, photoXmp, withXmp } from "./photoseo.js";
 const SITE = { name: "Dan Căpitan de Plai", url: "https://dancapitandeplai.ro" }; // same as render.js
 const SESSION_TTL = 24 * 3600; // Dan logs in once a day
@@ -75,6 +76,16 @@ function upgradePosts(saved) {
   });
   return saved;
 }
+// Photos inside the older blog posts (Dan, 2026-12-18: every post must have photos). Added on
+// read only while a post has no photo list yet, so Dan's own picks in the admin always win.
+function addPostPhotos(saved) {
+  if (!Array.isArray(saved.posts)) return saved;
+  saved.posts = saved.posts.map(p => {
+    const d = POST_PHOTOS[p.slug];
+    return d && !Array.isArray(p.photos) ? { ...p, photos: d.photos, photoAlt: { ...d.photoAlt, ...(p.photoAlt || {}) } } : p;
+  });
+  return saved;
+}
 function fixText(saved) {
   let s = JSON.stringify(saved);
   for (const [a, b] of TEXT_FIXES) s = s.split(JSON.stringify(a).slice(1, -1)).join(JSON.stringify(b).slice(1, -1));
@@ -92,7 +103,7 @@ export async function getContent(env, ctx) {
     const put = cache.put(CONTENT_URL, res).catch(() => {});
     ctx ? ctx.waitUntil(put) : await put;
   }
-  if (saved) saved = dropRemovedFaq(upgradePosts(fixText(saved)));
+  if (saved) saved = addPostPhotos(dropRemovedFaq(upgradePosts(fixText(saved))));
   const data = saved ? { ...SEED, ...saved } : SEED;
   // Old saves still carry the sample reviews; show the real ones from the seed instead
   if (saved && /"(Exemplu|Sample) · /.test(JSON.stringify(saved.testimonials || ""))) data.testimonials = SEED.testimonials;
@@ -252,6 +263,13 @@ function uniqueSlugs(items) {
   return items;
 }
 
+function postPhotos(p) {
+  const photos = [...new Set(imgList(p.photos, 40))], alt = {};
+  const given = p.photoAlt && typeof p.photoAlt === "object" ? p.photoAlt : {};
+  for (const s of photos) if (given[s]) alt[s] = bi(given[s], 200);
+  return { photos, photoAlt: alt };
+}
+
 export function cleanContent(c, base) {
   const out = { ...base };
   if (c.hero) out.hero = {
@@ -273,6 +291,9 @@ export function cleanContent(c, base) {
     id: str(p.id, 40) || randomToken().slice(0, 12), slug: str(p.slug, 80), cover: imgRef(p.cover),
     date: /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : new Date().toISOString().slice(0, 10),
     title: bi(p.title, 160), excerpt: bi(p.excerpt, 400), body: biList(p.body, 4000, 60),
+    // Photos shown between the paragraphs. An admin tab from before this field existed sends
+    // no list: leave it out then, so the default photos are not lost.
+    ...(Array.isArray(p.photos) ? postPhotos(p) : {}),
   })));
   // Single photos on the home page: section tiles, about, profile, banner, Instagram strip
   if (c.tiles) out.tiles = list(base.tiles, 10).map(t => {
