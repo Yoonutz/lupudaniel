@@ -230,6 +230,74 @@
   });
   var items = Array.prototype.slice.call(document.querySelectorAll('.gallery a'));
 
+  // Desktop gallery: dynamic masonry. Each photo goes, in order, into the shortest column,
+  // so the page reads left to right. Tiles get varied shapes from a fixed pattern, kept
+  // close to the photo's own shape (portrait stays portrait), so the wall is not a flat grid.
+  // Photos are placed one by one as their size becomes known, so nothing jumps after it shows.
+  var gal = document.querySelector('.gallery');
+  var wide = window.matchMedia('(min-width: 901px)');
+  if (gal && items.length > 2) {
+    var PORT = [2 / 3, 4 / 5, 3 / 4, 4 / 5, 2 / 3, 3 / 4, 4 / 5];
+    var LAND = [3 / 2, 4 / 3, 16 / 10, 5 / 4];
+    var ratio = [], built = false, placed = 0, cols = [], hs = [], stage;
+    var shape = function (i) {
+      var r = ratio[i];
+      if (r > 1.05) return LAND[i % LAND.length];
+      if (r > 0.95) return 1;
+      return PORT[i % PORT.length];
+    };
+    var ncols = function () { var w = window.innerWidth; return w >= 1800 ? 5 : w >= 1200 ? 4 : 3; };
+    var place = function (anim) {
+      while (placed < items.length && ratio[placed]) {
+        var i = placed, a = items[i], k = 0, ar = shape(i);
+        for (var j = 1; j < cols.length; j++) if (hs[j] < hs[k] - 0.001) k = j;
+        a.style.setProperty('--ar', String(ar));
+        if (anim) a.classList.add('is-new');
+        cols[k].appendChild(a);
+        hs[k] += 1 / ar + 0.02;              // height per column width (+ gap)
+        placed++;
+      }
+    };
+    var build = function () {
+      var n = ncols();
+      gal.classList.add('masonry');
+      if (!stage) { stage = document.createElement('div'); stage.className = 'mstage'; }
+      items.forEach(function (a) { stage.appendChild(a); });
+      Array.prototype.slice.call(gal.querySelectorAll('.mcol')).forEach(function (c) { c.remove(); });
+      cols = []; hs = []; placed = 0;
+      for (var j = 0; j < n; j++) { var c = document.createElement('div'); c.className = 'mcol'; gal.appendChild(c); cols.push(c); hs.push(0); }
+      gal.appendChild(stage);
+      place(false);
+      built = true;
+    };
+    var unbuild = function () {
+      if (!built) return;
+      items.forEach(function (a) { a.classList.remove('is-new'); a.style.removeProperty('--ar'); gal.appendChild(a); });
+      Array.prototype.slice.call(gal.querySelectorAll('.mcol, .mstage')).forEach(function (c) { c.remove(); });
+      gal.classList.remove('masonry');
+      built = false;
+    };
+    items.forEach(function (a, i) {
+      var im = a.querySelector('img');
+      var known = function () {
+        if (ratio[i]) return;
+        ratio[i] = im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 0.75;
+        if (built) place(true);
+      };
+      if (im.complete && im.naturalWidth) known();
+      else { im.addEventListener('load', known); im.addEventListener('error', known); }
+    });
+    var sync = function () {
+      if (!wide.matches) { unbuild(); return; }
+      // Load all gallery photos now (same small files the page shows), to learn their shapes
+      items.forEach(function (a) { var im = a.querySelector('img'); if (im.loading === 'lazy') im.loading = 'eager'; });
+      if (!built || cols.length !== ncols()) build();
+    };
+    sync();
+    var rt;
+    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(sync, 150); });
+  }
+
   // Lightbox
   var lb = document.querySelector('.lightbox');
   if (lb && items.length) {

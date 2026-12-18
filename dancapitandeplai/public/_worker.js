@@ -674,16 +674,6 @@ var seed_default = {
     },
     {
       q: {
-        ro: "Ce nu este inclus \xEEn ofert\u0103?",
-        en: "What isn't included in the quote?"
-      },
-      a: {
-        ro: "Albumul tip\u0103rit, \u0219edin\u021Bele suplimentare (after-wedding, Trash The Dress) \u0219i al doilea fotograf sunt op\u021Bionale \u0219i se pl\u0103tesc separat.",
-        en: "Printed albums, extra sessions (after-wedding, Trash The Dress) and a second photographer are optional and charged separately."
-      }
-    },
-    {
-      q: {
         ro: "V\u0103 deplasa\u021Bi \u0219i \xEEn afara Bra\u0219ovului?",
         en: "Do you travel outside Bra\u0219ov?"
       },
@@ -698,8 +688,8 @@ var seed_default = {
         en: "We're shy in front of the camera. Is that a problem?"
       },
       a: {
-        ro: "Deloc. Stilul meu este documentar, a\u0219a c\u0103 nu trebuie s\u0103 poza\u021Bi. Majoritatea cuplurilor uit\u0103 de mine dup\u0103 primele minute.",
-        en: "Not at all. My style is documentary: you don't need to pose. Most couples forget I'm there after the first few minutes."
+        ro: "Deloc. Lucrez \u0219i documentar, \u0219i cu posing. Cea mai mare parte a zilei o surprind natural, f\u0103r\u0103 s\u0103 v\u0103 cer s\u0103 poza\u021Bi. La portrete v\u0103 ghidez eu, pas cu pas, a\u0219a c\u0103 nu trebuie s\u0103 \u0219ti\u021Bi cum s\u0103 sta\u021Bi. Majoritatea cuplurilor uit\u0103 de mine dup\u0103 primele minute.",
+        en: "Not at all. I shoot both documentary and posed photos. Most of the day I capture naturally, without asking you to pose. For portraits I guide you step by step, so you don't need to know how to stand. Most couples forget I'm there after the first few minutes."
       }
     },
     {
@@ -708,8 +698,8 @@ var seed_default = {
         en: "When do we get the photos?"
       },
       a: {
-        ro: "(De confirmat cu Dan) Termenul de livrare \u0219i num\u0103rul aproximativ de fotografii.",
-        en: "(To confirm with Dan) Delivery time and approximate number of photos."
+        ro: "Fotografiile editate le primi\u021Bi \xEEn 2-3 s\u0103pt\u0103m\xE2ni de la eveniment.",
+        en: "You get the edited photos 2-3 weeks after the event."
       }
     },
     {
@@ -2004,6 +1994,15 @@ p { margin: 0 0 1em; }
 .gallery img { width: 100%; aspect-ratio: auto 3 / 4; /* reserve space until the photo loads (most are 3:4) */ transition: transform .8s ease, opacity .3s; }
 .gallery a:hover img { transform: scale(1.03); }
 .gallery a[hidden] { display: none; }
+/* Desktop: dynamic full-width masonry (main.js builds the columns; CSS columns above stay as the fallback) */
+.gallery.masonry { columns: auto; display: flex; align-items: flex-start; gap: 8px; width: min(calc(100vw - 32px), 1840px); margin-left: calc(50% - min(50vw - 16px, 920px)); }
+.gallery.masonry .mcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.gallery.masonry a { margin: 0; aspect-ratio: var(--ar, 3 / 4); }
+.gallery.masonry a.is-new { animation: mfade .6s ease both; }
+.gallery.masonry img { height: 100%; aspect-ratio: auto; object-fit: cover; object-position: 50% 32%; }
+.gallery .mstage { display: none; }
+@keyframes mfade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gallery.masonry a.is-new { animation: none; } }
 .gallery figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 32px 16px 14px; color: #fff; font: 500 12px/1 var(--head); letter-spacing: .15em; text-transform: uppercase; background: linear-gradient(transparent, rgba(0,0,0,.55)); opacity: 0; transition: opacity .3s; }
 .gallery a:hover figcaption, .gallery a:focus-visible figcaption { opacity: 1; }
 
@@ -2164,7 +2163,7 @@ var SITE2 = {
   tagline: { ro: "Fotograf de nunt\u0103 \xB7 Bra\u0219ov", en: "Wedding photographer \xB7 Bra\u0219ov" },
   url: "https://dancapitandeplai.ro"
 };
-var ASSET_V = "19";
+var ASSET_V = "20";
 var BEACON = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "df42d30f0ed4484a949473d11ffd4b8c"}'><\/script>`;
 var GA4_ID = "G-L42LWHDQLX";
 var GTM_ID = "GTM-TF68724C";

@@ -249,6 +249,16 @@ p { margin: 0 0 1em; }
 .gallery img { width: 100%; aspect-ratio: auto 3 / 4; /* reserve space until the photo loads (most are 3:4) */ transition: transform .8s ease, opacity .3s; }
 .gallery a:hover img { transform: scale(1.03); }
 .gallery a[hidden] { display: none; }
+/* Desktop: dynamic full-width masonry (main.js builds the columns; CSS columns above stay as the fallback) */
+.gallery.masonry { columns: auto; display: flex; align-items: flex-start; gap: 8px; width: min(calc(100vw - 32px), 1840px); margin-left: calc(50% - min(50vw - 16px, 920px)); }
+.gallery.masonry .mcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.gallery.masonry a { margin: 0; aspect-ratio: var(--ar, 3 / 4); }
+.gallery.masonry a.is-new { animation: mfade .6s ease both; }
+.gallery.masonry figure { height: 100%; }
+.gallery.masonry img { height: 100%; aspect-ratio: auto; object-fit: cover; object-position: 50% 32%; }
+.gallery .mstage { display: none; }
+@keyframes mfade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gallery.masonry a.is-new { animation: none; } }
 .gallery figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 32px 16px 14px; color: #fff; font: 500 12px/1 var(--head); letter-spacing: .15em; text-transform: uppercase; background: linear-gradient(transparent, rgba(0,0,0,.55)); opacity: 0; transition: opacity .3s; }
 .gallery a:hover figcaption, .gallery a:focus-visible figcaption { opacity: 1; }
 
