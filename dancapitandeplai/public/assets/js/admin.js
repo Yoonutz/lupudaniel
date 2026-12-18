@@ -563,7 +563,7 @@
     var pickBtn = h('button', { class: 'add-tile pick-tile-btn', onclick: function () { albumPicker(p); } }, '+ Alege din albume');
     return h('div', { class: 'panel' },
       h('div', { class: 'panel-head' }, h('h2', { text: 'Poze în articol (' + p.photos.length + ')' })),
-      h('p', { class: 'hint', text: p.photos.length ? 'Pozele apar printre paragrafe, în ordinea de aici.' : 'Articolul nu are încă poze. Alege câteva din albume (3–4 sunt de ajuns): apar printre paragrafe.' }),
+      h('p', { class: 'hint', text: p.photos.length ? 'Pozele apar printre paragrafe, în ordinea de aici.' : 'Articolul nu are încă poze. Alege 5–6 poze din albume: apar printre paragrafe.' }),
       imageGrid(p.photos, { addText: '+ Încarcă poze noi', more: pickBtn,
         del: function (src) { return { title: 'Scoți poza din articol?', img: src, text: 'Poza dispare din articol. În album rămâne.', ok: 'Da, scoate-o' }; } }));
   }
