@@ -361,6 +361,10 @@ p { margin: 0 0 1em; }
 .more { display: inline-flex; align-items: center; gap: 8px; font: 600 12px/1 var(--head); letter-spacing: .15em; text-transform: uppercase; }
 .more svg { width: 16px; height: 16px; }
 .prose p { font-size: 18px; line-height: 1.8; }
+.prose h2 { font-size: clamp(22px, 3vw, 28px); margin: 1.6em 0 .6em; }
+.prose a { color: var(--accent-ink); }
+.post-photo { margin: 28px 0 32px; }
+.post-photo img { width: 100%; height: auto; border-radius: var(--radius); }
 @media (max-width: 420px) { .posts { grid-template-columns: 1fr; } }
 
 /* FAQ */

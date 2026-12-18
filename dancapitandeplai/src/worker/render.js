@@ -434,9 +434,20 @@ export function blog(c, lang) {
   return layout(c, lang, "blog", { title: SEO[lang].blog[0], desc: SEO[lang].blog[1], body, alt: { ro: r("ro", "blog"), en: r("en", "blog") }, hasHero: true, cta: true });
 }
 
+// Blog body paragraphs (admin: one block per blank line). Small markdown subset so posts can
+// have SEO subheadings, photos and links: "## Heading", "![alt](/media/x.jpg)", "[text](/path)".
+const linkify = s => s.replace(/\[([^\]]+)\]\((\/[^\s)]*|https:\/\/[^\s)]+)\)/g, (_, txt, url) => `<a href="${url}">${txt}</a>`);
+function proseBlock(x) {
+  const s = String(x || "").trim();
+  if (s.startsWith("## ")) return `<h2>${e(s.slice(3))}</h2>`;
+  const m = s.match(/^!\[([^\]]*)\]\((\/media\/[a-z0-9-]+\.jpg)\)$/);
+  if (m) return `<figure class="post-photo">${img(m[2], m[1], { sizes: "(min-width: 800px) 760px, 100vw" })}</figure>`;
+  return `<p>${linkify(e(s))}</p>`;
+}
+
 export function post(c, lang, i) {
   const p = c.posts[i], ui = UI[lang];
-  const paras = (t(p.body, lang) || []).map(x => `<p>${e(x)}</p>`).join("");
+  const paras = (t(p.body, lang) || []).map(proseBlock).join("");
   const body = `
 <article>
   ${banner({ ...(p.cover ? { src: p.cover } : heroPick(c, 2)), eyebrow: `<time datetime="${e(p.date)}">${fmtDate(p.date, lang)}</time>`, title: t(p.title, lang), intro: t(p.excerpt, lang) })}
@@ -444,7 +455,7 @@ export function post(c, lang, i) {
     <p style="margin-top:48px"><a class="btn" href="${r(lang, "blog")}">← ${e(ui.back_blog)}</a></p>
   </div></section>
 </article>`;
-  const schema = { "@context": "https://schema.org", "@type": "BlogPosting", headline: t(p.title, lang), datePublished: p.date,
+  const schema = { "@context": "https://schema.org", "@type": "BlogPosting", headline: t(p.title, lang), description: t(p.excerpt, lang), inLanguage: lang, datePublished: p.date,
     author: { "@type": "Person", name: "Daniel Lupu" }, image: p.cover ? SITE.url + p.cover : undefined };
   return layout(c, lang, "blog", { title: `${t(p.title, lang)} · ${SITE.name}`, desc: t(p.excerpt, lang), body,
     alt: { ro: postUrl("ro", p), en: postUrl("en", p) }, ogImage: p.cover, schema, hasHero: true, cta: true });
