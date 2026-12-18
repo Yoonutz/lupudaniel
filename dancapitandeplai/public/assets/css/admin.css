@@ -260,3 +260,9 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
   .modal.picker { height: 100%; max-height: none; border-radius: 0; padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
   .pick-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
 }
+/* Portofoliu page header photo: computer + phone slot */
+.hero-slots { grid-template-columns: minmax(0, 420px) minmax(0, 200px); align-items: start; gap: 24px; }
+.hero-slot .thumb { aspect-ratio: 16 / 10; }
+.hero-slot .thumbs.portrait .thumb { aspect-ratio: 9 / 16; max-width: 160px; }
+.slot-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+@media (max-width: 600px) { .hero-slots { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; } .slot-acts .btn { flex: 1 1 100%; } }

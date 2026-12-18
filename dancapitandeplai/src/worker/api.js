@@ -301,6 +301,11 @@ export function cleanContent(c, base) {
     return { ...t, img: (m && imgRef(m.img)) || t.img };
   });
   for (const k of ["portrait", "profile", "cta_img"]) if (k in c) out[k] = imgRef(c[k]) || base[k];
+  // Header photo of the Portofoliu page (computer + phone). Empty = a hero photo is used.
+  if (c.page_hero && typeof c.page_hero === "object") {
+    const p = c.page_hero.portfolio || {};
+    out.page_hero = { portfolio: { desktop: imgRef(p.desktop), mobile: imgRef(p.mobile) } };
+  }
   if (c.instagram_imgs) out.instagram_imgs = imgList(c.instagram_imgs, 12);
   if (c.testimonials) {
     const tl = v => list(v, 30).map(x => ({ img: imgRef(x && x.img), quote: str(x && x.quote, 800), who: str(x && x.who, 120) })).filter(x => x.quote);

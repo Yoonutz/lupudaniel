@@ -256,6 +256,13 @@ const heroPick = (c, n) => {
   const d = (c.hero && c.hero.desktop) || [], m = (c.hero && c.hero.mobile) || [];
   return { src: d.length ? d[n % d.length] : "/assets/img/hero-1.jpg", mobileSrc: m.length ? m[n % m.length] : undefined };
 };
+// Header photo of an inner page: the one Dan chose in the admin (page_hero), else hero photo n.
+// Only a computer photo chosen → phones show it too (centre crop).
+const pageHero = (c, key, n) => {
+  const p = (c.page_hero && c.page_hero[key]) || {}, d = heroPick(c, n);
+  if (!p.desktop && !p.mobile) return d;
+  return { src: p.desktop || d.src, mobileSrc: p.mobile || (p.desktop ? undefined : d.mobileSrc) };
+};
 // Same closing call-to-action band as the home page
 function ctaBand(c, lang) {
   const h = c.home[lang];
@@ -383,7 +390,7 @@ export function portfolio(c, lang) {
     `${img(small(photoSrc(ev, ev.cover || ev.photos[0] || "")), photoAlt(ev, lang, 0), { eager: n === 0 })}` +
     `<div class="event-meta"><span class="eyebrow">${e(cats[ev.cat] || "")} · ${e(t(ev.date, lang))}</span>` +
     `<h2>${e(t(ev.title, lang))}</h2><span class="event-count">${ev.photos.length} ${e(ui.photos)} ${ICON.arrow}</span></div></a>`).join("");
-  const body = `${banner({ ...heroPick(c, 1), title, intro })}<section class="section"><div class="wrap"><div class="filters" role="group">${filters}</div><div class="events">${cards}</div></div></section>`;
+  const body = `${banner({ ...pageHero(c, "portfolio", 1), title, intro })}<section class="section"><div class="wrap"><div class="filters" role="group">${filters}</div><div class="events">${cards}</div></div></section>`;
   return layout(c, lang, "portfolio", { title: SEO[lang].portfolio[0], desc: SEO[lang].portfolio[1], body, alt: { ro: r("ro", "portfolio"), en: r("en", "portfolio") }, hasHero: true, cta: true });
 }
 
