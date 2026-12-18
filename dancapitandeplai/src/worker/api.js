@@ -4,7 +4,7 @@ import { googleStats } from "./google.js";
 import SEED from "./seed.json";
 import POSTS_V2 from "./posts-v2.json";
 import POST_PHOTOS from "./post-photos.json";
-import { photoSrc, photoXmp, withXmp } from "./photoseo.js";
+import { photoSrc, photoXmp, withXmp, indexAlbums, albumSlug } from "./photoseo.js";
 const SITE = { name: "Dan Căpitan de Plai", url: "https://dancapitandeplai.ro" }; // same as render.js
 const SESSION_TTL = 24 * 3600; // Dan logs in once a day
 const MAX_IMAGE = 8 * 1024 * 1024;
@@ -138,6 +138,7 @@ export async function getContent(env, ctx) {
   const data = saved ? { ...SEED, ...saved } : SEED;
   // Old saves still carry the sample reviews; show the real ones from the seed instead
   if (saved && /"(Exemplu|Sample) · /.test(JSON.stringify(saved.testimonials || ""))) data.testimonials = SEED.testimonials;
+  indexAlbums(data.events);
   memo = { at: Date.now(), data };
   return data;
 }
@@ -416,29 +417,42 @@ async function importMedia(req, env) {
 }
 
 export async function serveMedia(env, path, ctx, req) {
-  // /media/<id>.jpg, or the SEO name from an album: /media/<album-name>-<id>.jpg
-  const m = path.match(/^\/media\/(?:([a-z0-9-]+)-)?([0-9a-f]{24})(-s)?\.jpg$/);
-  if (!m) return null;
+  // /media/<id>.jpg (plain), the SEO name /media/<album-name>-<number>.jpg (number = photo position
+  // in the album), or the older SEO name /media/<album-name>-<id>.jpg (goes to the number name, 301)
+  const m = path.match(/^\/media\/(?:([a-z0-9-]+)-)?([0-9a-f]{24}|\d{1,4})(-s)?\.jpg$/);
+  if (!m || (!m[1] && m[2].length !== 24)) return null;
+  const byNumber = m[2].length !== 24, v = m[3] || "";
+  let id = m[2], ev = null;
   const cache = caches.default;
-  const hit = await cache.match(req);
-  if (hit) return hit;
-  const id = m[2], v = m[3] || "";
-  let ev = null;
+  if (!byNumber) { const hit = await cache.match(req); if (hit) return hit; }
   if (m[1]) {
-    // SEO name: only the album's current name is valid; old names go to it with a 301
     const c = await getContent(env, ctx);
-    ev = (c.events || []).find(x => x.photos.includes(`/media/${id}.jpg`)) || null;
-    if (ev) {
-      const want = photoSrc(ev, `/media/${id}.jpg`).replace(/\.jpg$/, `${v}.jpg`);
-      if (want !== path) return new Response(null, { status: 301, headers: { location: want, "cache-control": "public, max-age=3600" } });
+    if (byNumber) {
+      // The number can point to another photo after Dan moves photos, so it is resolved each time
+      ev = (c.events || []).find(x => albumSlug(x) === m[1]) || null;
+      const k = ev && String(ev.photos[Number(id) - 1] || "").match(/^\/media\/([0-9a-f]{24})\.jpg$/);
+      if (!k) return new Response("Not found", { status: 404 });
+      id = k[1];
+    } else {
+      // Old SEO name with the id: go to the current name with a 301
+      const src = `/media/${id}.jpg`;
+      ev = (c.events || []).find(x => x.photos.includes(src)) || (c.events || []).find(x => x.cover === src) || null;
+      if (ev) {
+        const want = photoSrc(ev, src).replace(/\.jpg$/, `${v}.jpg`);
+        if (want !== path) return new Response(null, { status: 301, headers: { location: want, "cache-control": "public, max-age=3600" } });
+      }
     }
   }
+  // Edge cache: a number name is kept under its photo id, so a moved photo never shows the old one
+  const key = byNumber ? new Request(new URL(`/__media/${m[1]}/${id}${v}.jpg`, req.url)) : req;
+  if (byNumber) { const hit = await cache.match(key); if (hit) return hit; }
   let { value, metadata } = await env.CONTENT.getWithMetadata(`img:${id}${v}`, "arrayBuffer");
   if (!value && v) ({ value, metadata } = await env.CONTENT.getWithMetadata(`img:${id}`, "arrayBuffer"));
   if (!value) return new Response("Not found", { status: 404 });
   if (ev) value = withXmp(value, photoXmp(ev, SITE));
-  const res = new Response(value, { headers: { "content-type": (metadata && metadata.type) || "image/jpeg", "cache-control": "public, max-age=31536000, immutable" } });
-  ctx.waitUntil(cache.put(req, res.clone()));
+  const res = new Response(value, { headers: { "content-type": (metadata && metadata.type) || "image/jpeg",
+    "cache-control": byNumber ? "public, max-age=86400" : "public, max-age=31536000, immutable" } });
+  ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }
 

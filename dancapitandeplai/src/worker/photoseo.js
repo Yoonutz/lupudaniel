@@ -26,7 +26,18 @@ function places(ev) {
 }
 
 // "felicia-calin-nunta-brasov-conacul-albert"
-export function albumSlug(ev) {
+// Two albums with the same name get "-2", "-3" (see indexAlbums), so each photo number has one album.
+const UNIQUE = new WeakMap();
+export function indexAlbums(events) {
+  const seen = new Map();
+  (events || []).forEach(ev => {
+    const base = baseSlug(ev), n = (seen.get(base) || 0) + 1;
+    seen.set(base, n);
+    UNIQUE.set(ev, n > 1 ? `${base}-${n}` : base);
+  });
+}
+export const albumSlug = ev => UNIQUE.get(ev) || baseSlug(ev);
+function baseSlug(ev) {
   const names = slugify(albumNames(ev)), kind = KIND.slug[ev.cat] || "";
   const parts = [names];
   if (kind && !names.includes(kind)) parts.push(kind);
@@ -34,10 +45,14 @@ export function albumSlug(ev) {
   return parts.join("-").replace(/-+/g, "-").slice(0, 90).replace(/-+$/, "");
 }
 
-// /media/<id>.jpg -> /media/<album-slug>-<id>.jpg (other images stay as they are)
+// /media/<id>.jpg -> /media/<album-slug>-<number>.jpg, number = position in the album (1, 2, 3...).
+// A photo that is not in the album list (a cover only) keeps its id: /media/<album-slug>-<id>.jpg.
+// Other images stay as they are.
 export function photoSrc(ev, src) {
   const m = String(src || "").match(ID_SRC);
-  return m ? `/media/${albumSlug(ev)}-${m[1]}.jpg` : src;
+  if (!m) return src;
+  const n = (ev.photos || []).indexOf(src);
+  return `/media/${albumSlug(ev)}-${n >= 0 ? n + 1 : m[1]}.jpg`;
 }
 
 // "Felicia & Călin · fotografie de nuntă · Brașov, Conacul Albert · 3"

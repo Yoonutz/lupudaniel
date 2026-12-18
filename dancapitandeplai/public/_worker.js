@@ -1176,7 +1176,17 @@ function places(ev) {
   const city = String(ev.city || "").trim(), venue = String(ev.venue || "").trim();
   return [city, venue].filter((v, i, a) => v && a.findIndex((x2) => x2.toLowerCase() === v.toLowerCase()) === i);
 }
-function albumSlug(ev) {
+var UNIQUE = /* @__PURE__ */ new WeakMap();
+function indexAlbums(events) {
+  const seen = /* @__PURE__ */ new Map();
+  (events || []).forEach((ev) => {
+    const base = baseSlug(ev), n = (seen.get(base) || 0) + 1;
+    seen.set(base, n);
+    UNIQUE.set(ev, n > 1 ? `${base}-${n}` : base);
+  });
+}
+var albumSlug = (ev) => UNIQUE.get(ev) || baseSlug(ev);
+function baseSlug(ev) {
   const names = slugify(albumNames(ev)), kind = KIND.slug[ev.cat] || "";
   const parts = [names];
   if (kind && !names.includes(kind)) parts.push(kind);
@@ -1185,7 +1195,9 @@ function albumSlug(ev) {
 }
 function photoSrc(ev, src) {
   const m = String(src || "").match(ID_SRC);
-  return m ? `/media/${albumSlug(ev)}-${m[1]}.jpg` : src;
+  if (!m) return src;
+  const n = (ev.photos || []).indexOf(src);
+  return `/media/${albumSlug(ev)}-${n >= 0 ? n + 1 : m[1]}.jpg`;
 }
 function photoAlt(ev, lang, n) {
   const kind = KIND[lang][ev.cat] || "", pl = places(ev).join(", ");
@@ -1347,6 +1359,7 @@ async function getContent(env, ctx) {
   if (saved) saved = liftInlinePhotos(addPostPhotos(dropRemovedFaq(upgradePosts(fixText(saved)))));
   const data = saved ? { ...seed_default, ...saved } : seed_default;
   if (saved && /"(Exemplu|Sample) · /.test(JSON.stringify(saved.testimonials || ""))) data.testimonials = seed_default.testimonials;
+  indexAlbums(data.events);
   memo = { at: Date.now(), data };
   return data;
 }
@@ -1609,27 +1622,45 @@ async function importMedia(req, env) {
   return json({ ok: true, id, url: `/media/${id}.jpg` });
 }
 async function serveMedia(env, path, ctx, req) {
-  const m = path.match(/^\/media\/(?:([a-z0-9-]+)-)?([0-9a-f]{24})(-s)?\.jpg$/);
-  if (!m) return null;
+  const m = path.match(/^\/media\/(?:([a-z0-9-]+)-)?([0-9a-f]{24}|\d{1,4})(-s)?\.jpg$/);
+  if (!m || !m[1] && m[2].length !== 24) return null;
+  const byNumber = m[2].length !== 24, v = m[3] || "";
+  let id = m[2], ev = null;
   const cache = caches.default;
-  const hit = await cache.match(req);
-  if (hit) return hit;
-  const id = m[2], v = m[3] || "";
-  let ev = null;
+  if (!byNumber) {
+    const hit = await cache.match(req);
+    if (hit) return hit;
+  }
   if (m[1]) {
     const c = await getContent(env, ctx);
-    ev = (c.events || []).find((x2) => x2.photos.includes(`/media/${id}.jpg`)) || null;
-    if (ev) {
-      const want = photoSrc(ev, `/media/${id}.jpg`).replace(/\.jpg$/, `${v}.jpg`);
-      if (want !== path) return new Response(null, { status: 301, headers: { location: want, "cache-control": "public, max-age=3600" } });
+    if (byNumber) {
+      ev = (c.events || []).find((x2) => albumSlug(x2) === m[1]) || null;
+      const k = ev && String(ev.photos[Number(id) - 1] || "").match(/^\/media\/([0-9a-f]{24})\.jpg$/);
+      if (!k) return new Response("Not found", { status: 404 });
+      id = k[1];
+    } else {
+      const src = `/media/${id}.jpg`;
+      ev = (c.events || []).find((x2) => x2.photos.includes(src)) || (c.events || []).find((x2) => x2.cover === src) || null;
+      if (ev) {
+        const want = photoSrc(ev, src).replace(/\.jpg$/, `${v}.jpg`);
+        if (want !== path) return new Response(null, { status: 301, headers: { location: want, "cache-control": "public, max-age=3600" } });
+      }
     }
+  }
+  const key = byNumber ? new Request(new URL(`/__media/${m[1]}/${id}${v}.jpg`, req.url)) : req;
+  if (byNumber) {
+    const hit = await cache.match(key);
+    if (hit) return hit;
   }
   let { value, metadata } = await env.CONTENT.getWithMetadata(`img:${id}${v}`, "arrayBuffer");
   if (!value && v) ({ value, metadata } = await env.CONTENT.getWithMetadata(`img:${id}`, "arrayBuffer"));
   if (!value) return new Response("Not found", { status: 404 });
   if (ev) value = withXmp(value, photoXmp(ev, SITE));
-  const res = new Response(value, { headers: { "content-type": metadata && metadata.type || "image/jpeg", "cache-control": "public, max-age=31536000, immutable" } });
-  ctx.waitUntil(cache.put(req, res.clone()));
+  const res = new Response(value, { headers: {
+    "content-type": metadata && metadata.type || "image/jpeg",
+    "cache-control": byNumber ? "public, max-age=86400" : "public, max-age=31536000, immutable"
+  } });
+  ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }
 var KV_LIMIT_BYTES = 1e9;
