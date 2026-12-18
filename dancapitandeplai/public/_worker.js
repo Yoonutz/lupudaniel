@@ -1298,6 +1298,34 @@ function addPostPhotos(saved) {
   });
   return saved;
 }
+var INLINE_IMG = /^!\[([^\]]*)\]\((\/media\/[a-z0-9-]+\.jpg)\)$/;
+function liftInlinePhotos(saved) {
+  if (!Array.isArray(saved.posts)) return saved;
+  saved.posts = saved.posts.map((p) => {
+    const body = p.body || {};
+    const found = { ro: [], en: [] };
+    const clean = {};
+    for (const lang of ["ro", "en"]) {
+      clean[lang] = (Array.isArray(body[lang]) ? body[lang] : []).filter((b) => {
+        const m = String(b || "").trim().match(INLINE_IMG);
+        if (m) found[lang].push({ src: m[2], alt: m[1] });
+        return !m;
+      });
+    }
+    if (!found.ro.length && !found.en.length) return p;
+    const photos = Array.isArray(p.photos) ? [...p.photos] : [];
+    const alt = { ...p.photoAlt || {} };
+    const all = found.ro.length >= found.en.length ? found.ro : found.en;
+    all.forEach((x2, i) => {
+      if (!photos.includes(x2.src)) photos.push(x2.src);
+      const ro = (found.ro.find((y) => y.src === x2.src) || found.ro[i] || {}).alt || "";
+      const en = (found.en.find((y) => y.src === x2.src) || found.en[i] || {}).alt || "";
+      if (!alt[x2.src]) alt[x2.src] = { ro, en };
+    });
+    return { ...p, body: clean, photos, photoAlt: alt };
+  });
+  return saved;
+}
 function fixText(saved) {
   let s = JSON.stringify(saved);
   for (const [a, b] of TEXT_FIXES) s = s.split(JSON.stringify(a).slice(1, -1)).join(JSON.stringify(b).slice(1, -1));
@@ -1316,7 +1344,7 @@ async function getContent(env, ctx) {
     });
     ctx ? ctx.waitUntil(put) : await put;
   }
-  if (saved) saved = addPostPhotos(dropRemovedFaq(upgradePosts(fixText(saved))));
+  if (saved) saved = liftInlinePhotos(addPostPhotos(dropRemovedFaq(upgradePosts(fixText(saved)))));
   const data = saved ? { ...seed_default, ...saved } : seed_default;
   if (saved && /"(Exemplu|Sample) · /.test(JSON.stringify(saved.testimonials || ""))) data.testimonials = seed_default.testimonials;
   memo = { at: Date.now(), data };

@@ -86,6 +86,37 @@ function addPostPhotos(saved) {
   });
   return saved;
 }
+// Photos written inside the post text as ![alt](/media/x.jpg) move to the post's photo list
+// (Dan, 2026-12-18: he cannot change photos inside the text). Done on read, so the admin shows
+// clean text plus the photos as tiles, and the next save keeps it that way.
+const INLINE_IMG = /^!\[([^\]]*)\]\((\/media\/[a-z0-9-]+\.jpg)\)$/;
+function liftInlinePhotos(saved) {
+  if (!Array.isArray(saved.posts)) return saved;
+  saved.posts = saved.posts.map(p => {
+    const body = p.body || {};
+    const found = { ro: [], en: [] };
+    const clean = {};
+    for (const lang of ["ro", "en"]) {
+      clean[lang] = (Array.isArray(body[lang]) ? body[lang] : []).filter(b => {
+        const m = String(b || "").trim().match(INLINE_IMG);
+        if (m) found[lang].push({ src: m[2], alt: m[1] });
+        return !m;
+      });
+    }
+    if (!found.ro.length && !found.en.length) return p;
+    const photos = Array.isArray(p.photos) ? [...p.photos] : [];
+    const alt = { ...(p.photoAlt || {}) };
+    const all = found.ro.length >= found.en.length ? found.ro : found.en;
+    all.forEach((x, i) => {
+      if (!photos.includes(x.src)) photos.push(x.src);
+      const ro = (found.ro.find(y => y.src === x.src) || found.ro[i] || {}).alt || "";
+      const en = (found.en.find(y => y.src === x.src) || found.en[i] || {}).alt || "";
+      if (!alt[x.src]) alt[x.src] = { ro, en };
+    });
+    return { ...p, body: clean, photos, photoAlt: alt };
+  });
+  return saved;
+}
 function fixText(saved) {
   let s = JSON.stringify(saved);
   for (const [a, b] of TEXT_FIXES) s = s.split(JSON.stringify(a).slice(1, -1)).join(JSON.stringify(b).slice(1, -1));
@@ -103,7 +134,7 @@ export async function getContent(env, ctx) {
     const put = cache.put(CONTENT_URL, res).catch(() => {});
     ctx ? ctx.waitUntil(put) : await put;
   }
-  if (saved) saved = addPostPhotos(dropRemovedFaq(upgradePosts(fixText(saved))));
+  if (saved) saved = liftInlinePhotos(addPostPhotos(dropRemovedFaq(upgradePosts(fixText(saved)))));
   const data = saved ? { ...SEED, ...saved } : SEED;
   // Old saves still carry the sample reviews; show the real ones from the seed instead
   if (saved && /"(Exemplu|Sample) · /.test(JSON.stringify(saved.testimonials || ""))) data.testimonials = SEED.testimonials;
