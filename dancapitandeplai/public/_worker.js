@@ -2118,6 +2118,10 @@ p { margin: 0 0 1em; }
 .more { display: inline-flex; align-items: center; gap: 8px; font: 600 12px/1 var(--head); letter-spacing: .15em; text-transform: uppercase; }
 .more svg { width: 16px; height: 16px; }
 .prose p { font-size: 18px; line-height: 1.8; }
+.prose h2 { font-size: clamp(22px, 3vw, 28px); margin: 1.6em 0 .6em; }
+.prose a { color: var(--accent-ink); }
+.post-photo { margin: 28px 0 32px; }
+.post-photo img { width: 100%; height: auto; border-radius: var(--radius); }
 @media (max-width: 420px) { .posts { grid-template-columns: 1fr; } }
 
 /* FAQ */
@@ -2640,9 +2644,17 @@ function blog(c, lang) {
   const body = `${banner({ ...heroPick(c, 2), title, intro })}<section class="section"><div class="wrap"><div class="posts">${cards}</div></div></section>`;
   return layout(c, lang, "blog", { title: SEO[lang].blog[0], desc: SEO[lang].blog[1], body, alt: { ro: r("ro", "blog"), en: r("en", "blog") }, hasHero: true, cta: true });
 }
+var linkify = (s) => s.replace(/\[([^\]]+)\]\((\/[^\s)]*|https:\/\/[^\s)]+)\)/g, (_, txt, url2) => `<a href="${url2}">${txt}</a>`);
+function proseBlock(x2) {
+  const s = String(x2 || "").trim();
+  if (s.startsWith("## ")) return `<h2>${e(s.slice(3))}</h2>`;
+  const m = s.match(/^!\[([^\]]*)\]\((\/media\/[a-z0-9-]+\.jpg)\)$/);
+  if (m) return `<figure class="post-photo">${img(m[2], m[1], { sizes: "(min-width: 800px) 760px, 100vw" })}</figure>`;
+  return `<p>${linkify(e(s))}</p>`;
+}
 function post(c, lang, i) {
   const p = c.posts[i], ui = UI[lang];
-  const paras = (t(p.body, lang) || []).map((x2) => `<p>${e(x2)}</p>`).join("");
+  const paras = (t(p.body, lang) || []).map(proseBlock).join("");
   const body = `
 <article>
   ${banner({ ...p.cover ? { src: p.cover } : heroPick(c, 2), eyebrow: `<time datetime="${e(p.date)}">${fmtDate(p.date, lang)}</time>`, title: t(p.title, lang), intro: t(p.excerpt, lang) })}
@@ -2654,6 +2666,8 @@ function post(c, lang, i) {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: t(p.title, lang),
+    description: t(p.excerpt, lang),
+    inLanguage: lang,
     datePublished: p.date,
     author: { "@type": "Person", name: "Daniel Lupu" },
     image: p.cover ? SITE2.url + p.cover : void 0
