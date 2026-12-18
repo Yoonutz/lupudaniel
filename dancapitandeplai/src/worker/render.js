@@ -437,7 +437,7 @@ export function blog(c, lang) {
   const cards = posts.map(p => `<a class="post-card reveal" href="${postUrl(lang, p)}">${img(small(p.cover), t(p.title, lang), { w: 1600, h: 1000 })}` +
     `<div><time datetime="${e(p.date)}">${fmtDate(p.date, lang)}</time><h2>${e(t(p.title, lang))}</h2>` +
     `<p>${e(t(p.excerpt, lang))}</p><span class="more">${e(ui.read_more)} ${ICON.arrow}</span></div></a>`).join("");
-  const body = `${banner({ ...heroPick(c, 2), title, intro })}<section class="section"><div class="wrap"><div class="posts">${cards}</div></div></section>`;
+  const body = `${banner({ ...pageHero(c, "blog", 2), title, intro })}<section class="section"><div class="wrap"><div class="posts">${cards}</div></div></section>`;
   return layout(c, lang, "blog", { title: SEO[lang].blog[0], desc: SEO[lang].blog[1], body, alt: { ro: r("ro", "blog"), en: r("en", "blog") }, hasHero: true, cta: true });
 }
 
@@ -495,7 +495,7 @@ export function post(c, lang, i) {
 export function faq(c, lang) {
   const [title, intro] = c.pages[lang].faq;
   const items = c.faq.map(f => `<details class="faq-item"><summary>${e(t(f.q, lang))}</summary><p>${e(t(f.a, lang))}</p></details>`).join("");
-  const body = `${banner({ ...heroPick(c, 3), title, intro })}
+  const body = `${banner({ ...pageHero(c, "faq", 3), title, intro })}
 <section class="section"><div class="wrap narrow">
   <div class="faq">${items}</div>
   <p class="center" style="margin-top:48px"><a class="btn btn--solid" href="${waLink(c, lang)}" target="_blank" rel="noopener">${ICON.wa} ${e(UI[lang].book)}</a></p>
@@ -511,7 +511,7 @@ export function contact(c, lang) {
   const wa = waLink(c, lang);
   const side = (t(k.notes, lang) || []).map(x => `<li>${e(x)}</li>`).join("");
   const fbName = (String(k.facebook || "").match(/facebook\.com\/([^/?#]+)/) || [])[1] || "Facebook";
-  const body = `${banner({ ...heroPick(c, 4), title, intro })}
+  const body = `${banner({ ...pageHero(c, "contact", 4), title, intro })}
 <section class="section"><div class="wrap contact-grid">
   <div>
     <a class="btn btn--solid" href="${wa}" target="_blank" rel="noopener">${ICON.wa} ${e(ui.book)}</a>
