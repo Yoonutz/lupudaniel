@@ -1,8 +1,8 @@
 // Cloudflare Pages advanced-mode worker for Dan's site.
 // Public pages are rendered from KV content; /api is the admin REST API;
 // everything else (CSS, JS, placeholder images, /admin) is a static asset.
-import { route, sitemap, notFound, BEACON, GTAG_START, GTAG_END } from "./render.js";
-import { handleApi, getContent, serveMedia, json, isInternal, NOSTATS_COOKIE, recordHit } from "./api.js";
+import { route, sitemap, notFound, BEACON, COUNTER, GTAG_START, GTAG_END } from "./render.js";
+import { handleApi, getContent, serveMedia, json, isInternal, NOSTATS_COOKIE, recordHit, readHit } from "./api.js";
 
 const SEC_HEADERS = {
   "x-content-type-options": "nosniff",
@@ -32,6 +32,13 @@ export default {
         url.searchParams.delete("nostats");
         return new Response(null, { status: 302, headers: { location: url.pathname + url.search, "set-cookie": ns === "1" ? NOSTATS_COOKIE : "nostats=; Path=/; Max-Age=0", "cache-control": "no-store" } });
       }
+      // Visitor counter ping from the COUNTER script (render.js). Counted only for a real page.
+      if (p === "/api/hit") {
+        if (req.method !== "POST") return new Response(null, { status: 405 });
+        const info = await readHit(req, url);
+        if (info && !isInternal(req) && route(await getContent(env, ctx), info.path)) ctx.waitUntil(recordHit(env, req, info));
+        return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+      }
       if (p.startsWith("/api/")) return await handleApi(req, env, url);
       if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
 
@@ -60,11 +67,10 @@ export default {
       // Admin devices and test browsers get the page without the analytics beacon or Google tags
       const strip = s => {
         if (!isInternal(req)) return s;
-        s = s.split(BEACON).join("");
+        s = s.split(BEACON).join("").split(COUNTER).join("");
         const a = s.indexOf(GTAG_START), b = s.indexOf(GTAG_END);
         return a >= 0 && b > a ? s.slice(0, a) + s.slice(b + GTAG_END.length) : s;
       };
-      if (page && req.method === "GET" && !isInternal(req)) ctx.waitUntil(recordHit(env, req, url));
       return page ? html(strip(page)) : html(strip(notFound(c)), 404);
     } catch (err) {
       if (p.startsWith("/api/")) return json({ error: "server_error" }, 500);

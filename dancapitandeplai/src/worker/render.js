@@ -9,6 +9,10 @@ export const SITE = {
 const ASSET_V = "20";
 // Cloudflare Web Analytics; left out for admin devices and test browsers (see index.js)
 export const BEACON = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "df42d30f0ed4484a949473d11ffd4b8c"}'></script>`;
+// Own visitor counter (Statistici tab). The visit is counted only when the browser runs this
+// script AND the visitor stays 2.5 s or scrolls / taps / presses a key first. Bots that only
+// read the HTML never count (Ionut, 2026-12-19). Left out for admin devices and test browsers.
+export const COUNTER = `<script>(function(){var d=0,E=["scroll","pointerdown","touchstart","keydown"];function go(){if(d)return;d=1;E.forEach(function(e){removeEventListener(e,go,true)});var b=JSON.stringify({p:location.pathname,r:document.referrer||""});try{if(!(navigator.sendBeacon&&navigator.sendBeacon("/api/hit",new Blob([b],{type:"text/plain"}))))fetch("/api/hit",{method:"POST",body:b,keepalive:true})}catch(e){}}E.forEach(function(e){addEventListener(e,go,{capture:true,passive:true})});setTimeout(go,2500)})()</script>`;
 // Google Analytics 4 + Tag Manager: loaded only after the visitor accepts cookies
 // (Consent Mode v2, banner in main.js). Empty id = that tag is off.
 const GA4_ID = "G-L42LWHDQLX";
@@ -227,6 +231,7 @@ ${body}
 <a class="wa-float" href="${wa}" target="_blank" rel="noopener" aria-label="WhatsApp">${ICON.wa}</a>
 <script src="/assets/js/main.js?v=${ASSET_V}" defer></script>
 ${BEACON}
+${COUNTER}
 </body>
 </html>`;
 }

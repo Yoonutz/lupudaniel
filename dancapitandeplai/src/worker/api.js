@@ -597,26 +597,56 @@ const NOT_A_PERSON = /bot|crawl|spider|slurp|preview|facebookexternalhit|meta-ex
 const deviceOf = ua =>
   /iPad|Tablet|Kindle|Silk|PlayBook|Android(?!.*Mobile)/i.test(ua) ? "tablet" : /Mobi|iPhone|iPod|Android|Windows Phone/i.test(ua) ? "mobile" : "desktop";
 
-export async function recordHit(env, req, url) {
+// The ping from the COUNTER script (render.js): {p: page path, r: document.referrer}.
+// Only same-origin pings from a browser (scripts that call /api/hit by hand rarely send Origin).
+export async function readHit(req, url) {
+  if (req.headers.get("origin") !== url.origin) return null;
+  const len = Number(req.headers.get("content-length") || 0);
+  if (len > 2000) return null;
+  let b;
+  try { b = JSON.parse((await req.text()).slice(0, 2000)); } catch { return null; }
+  const path = String((b && b.p) || "");
+  if (!/^\/[\w\-./%]{0,299}$/.test(path) || path.includes("..")) return null;
+  return { path, ref: String((b && b.r) || "").slice(0, 500) };
+}
+
+// Rate limit (Ionut, 2026-12-19): an IP address that sends more than 15 pings in 1 minute or
+// 120 in 1 hour is a script, not a person: those pings are not counted. Table `ipseen` keeps
+// only an HMAC of the IP and the time, for 1 day.
+const RATE_MIN = 15, RATE_HOUR = 120;
+const IPSEEN_SCHEMA = [
+  "CREATE TABLE IF NOT EXISTS ipseen (iph TEXT NOT NULL, ts INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS ipseen_iph_ts ON ipseen(iph, ts)",
+];
+let ipseenReady = false;
+
+export async function recordHit(env, req, info) {
   if (!env.VISITORS) return;
   const purpose = req.headers.get("sec-purpose") || req.headers.get("purpose") || "";
   if (/prefetch|prerender/i.test(purpose)) return;
   const ip = req.headers.get("cf-connecting-ip") || "", ua = req.headers.get("user-agent") || "";
   if (!ip || !ua || NOT_A_PERSON.test(ua)) return;
-  // Real browsers ask for a web page; scripts usually ask for "anything"
-  if (!/text\/html/.test(req.headers.get("accept") || "")) return;
   const vid = (await hmac(env, "visitor:" + ip + "|" + ua)).slice(0, 20);
+  const iph = (await hmac(env, "ip:" + ip)).slice(0, 20);
   let refHost = "";
-  try { refHost = new URL(req.headers.get("referer") || "").hostname.toLowerCase(); } catch {}
+  try { refHost = new URL(info.ref).hostname.toLowerCase(); } catch {}
   const inside = /(^|\.)dancapitandeplai\.(ro|pages\.dev)$/.test(refHost);
   const entry = inside ? 0 : 1;
-  const en = /^\/en(\/|$)/.test(url.pathname) ? 1 : 0;
-  const now = new Date();
+  const en = /^\/en(\/|$)/.test(info.path) ? 1 : 0;
+  const now = new Date(), ms = now.getTime();
   const db = env.VISITORS;
   try {
+    if (!ipseenReady) { await db.batch(IPSEEN_SCHEMA.map(q => db.prepare(q))); ipseenReady = true; }
+    const [, seen] = await db.batch([
+      db.prepare("INSERT INTO ipseen (iph, ts) VALUES (?1, ?2)").bind(iph, ms),
+      db.prepare("SELECT sum(ts >= ?2) AS min, count(*) AS hour FROM ipseen WHERE iph = ?1 AND ts >= ?3").bind(iph, ms - 60e3, ms - 3600e3),
+    ]);
+    if (Math.random() < 0.02) await db.prepare("DELETE FROM ipseen WHERE ts < ?1").bind(ms - 864e5).run();
+    const r = seen.results[0] || {};
+    if ((r.min || 0) > RATE_MIN || (r.hour || 0) > RATE_HOUR) return;
     await ensureViews(db);
     await db.prepare("INSERT INTO views (day, ts, vid, entry, en, path, ref, country, device) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")
-      .bind(roDay(now), now.getTime(), vid, entry, en, url.pathname.slice(0, 300), inside ? "" : refHost.slice(0, 100),
+      .bind(roDay(now), ms, vid, entry, en, info.path.slice(0, 300), inside ? "" : refHost.slice(0, 100),
         String(req.cf?.country || "").slice(0, 2), deviceOf(ua)).run();
   } catch (e) { console.error("record_hit_failed", e); }
 }

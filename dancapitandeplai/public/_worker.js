@@ -1851,33 +1851,65 @@ async function ensureViews(db) {
 var roDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Bucharest", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 var NOT_A_PERSON = /bot|crawl|spider|slurp|preview|facebookexternalhit|meta-externalagent|whatsapp|telegram|discord|skype|curl|wget|python|httpx|go-http|java\/|okhttp|node-fetch|axios|undici|headless|playwright|puppeteer|lighthouse|pagespeed/i;
 var deviceOf = (ua) => /iPad|Tablet|Kindle|Silk|PlayBook|Android(?!.*Mobile)/i.test(ua) ? "tablet" : /Mobi|iPhone|iPod|Android|Windows Phone/i.test(ua) ? "mobile" : "desktop";
-async function recordHit(env, req, url2) {
+async function readHit(req, url2) {
+  if (req.headers.get("origin") !== url2.origin) return null;
+  const len = Number(req.headers.get("content-length") || 0);
+  if (len > 2e3) return null;
+  let b;
+  try {
+    b = JSON.parse((await req.text()).slice(0, 2e3));
+  } catch {
+    return null;
+  }
+  const path = String(b && b.p || "");
+  if (!/^\/[\w\-./%]{0,299}$/.test(path) || path.includes("..")) return null;
+  return { path, ref: String(b && b.r || "").slice(0, 500) };
+}
+var RATE_MIN = 15;
+var RATE_HOUR = 120;
+var IPSEEN_SCHEMA = [
+  "CREATE TABLE IF NOT EXISTS ipseen (iph TEXT NOT NULL, ts INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS ipseen_iph_ts ON ipseen(iph, ts)"
+];
+var ipseenReady = false;
+async function recordHit(env, req, info) {
   if (!env.VISITORS) return;
   const purpose = req.headers.get("sec-purpose") || req.headers.get("purpose") || "";
   if (/prefetch|prerender/i.test(purpose)) return;
   const ip = req.headers.get("cf-connecting-ip") || "", ua = req.headers.get("user-agent") || "";
   if (!ip || !ua || NOT_A_PERSON.test(ua)) return;
-  if (!/text\/html/.test(req.headers.get("accept") || "")) return;
   const vid = (await hmac(env, "visitor:" + ip + "|" + ua)).slice(0, 20);
+  const iph = (await hmac(env, "ip:" + ip)).slice(0, 20);
   let refHost = "";
   try {
-    refHost = new URL(req.headers.get("referer") || "").hostname.toLowerCase();
+    refHost = new URL(info.ref).hostname.toLowerCase();
   } catch {
   }
   const inside = /(^|\.)dancapitandeplai\.(ro|pages\.dev)$/.test(refHost);
   const entry = inside ? 0 : 1;
-  const en = /^\/en(\/|$)/.test(url2.pathname) ? 1 : 0;
-  const now = /* @__PURE__ */ new Date();
+  const en = /^\/en(\/|$)/.test(info.path) ? 1 : 0;
+  const now = /* @__PURE__ */ new Date(), ms = now.getTime();
   const db = env.VISITORS;
   try {
+    if (!ipseenReady) {
+      await db.batch(IPSEEN_SCHEMA.map((q) => db.prepare(q)));
+      ipseenReady = true;
+    }
+    const [, seen] = await db.batch([
+      db.prepare("INSERT INTO ipseen (iph, ts) VALUES (?1, ?2)").bind(iph, ms),
+      db.prepare("SELECT sum(ts >= ?2) AS min, count(*) AS hour FROM ipseen WHERE iph = ?1 AND ts >= ?3").bind(iph, ms - 6e4, ms - 36e5)
+    ]);
+    if (Math.random() < 0.02) await db.prepare("DELETE FROM ipseen WHERE ts < ?1").bind(ms - 864e5).run();
+    const r2 = seen.results[0] || {};
+    if ((r2.min || 0) > RATE_MIN || (r2.hour || 0) > RATE_HOUR) return;
     await ensureViews(db);
     await db.prepare("INSERT INTO views (day, ts, vid, entry, en, path, ref, country, device) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)").bind(
       roDay(now),
-      now.getTime(),
+      ms,
       vid,
       entry,
       en,
-      url2.pathname.slice(0, 300),
+      info.path.slice(0, 300),
       inside ? "" : refHost.slice(0, 100),
       String(req.cf?.country || "").slice(0, 2),
       deviceOf(ua)
@@ -2551,6 +2583,7 @@ var SITE2 = {
 };
 var ASSET_V = "20";
 var BEACON = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "df42d30f0ed4484a949473d11ffd4b8c"}'><\/script>`;
+var COUNTER = `<script>(function(){var d=0,E=["scroll","pointerdown","touchstart","keydown"];function go(){if(d)return;d=1;E.forEach(function(e){removeEventListener(e,go,true)});var b=JSON.stringify({p:location.pathname,r:document.referrer||""});try{if(!(navigator.sendBeacon&&navigator.sendBeacon("/api/hit",new Blob([b],{type:"text/plain"}))))fetch("/api/hit",{method:"POST",body:b,keepalive:true})}catch(e){}}E.forEach(function(e){addEventListener(e,go,{capture:true,passive:true})});setTimeout(go,2500)})()<\/script>`;
 var GA4_ID = "G-L42LWHDQLX";
 var GTM_ID = "GTM-TF68724C";
 var GSC_TOKEN = "";
@@ -2808,6 +2841,7 @@ ${body}
 <a class="wa-float" href="${wa}" target="_blank" rel="noopener" aria-label="WhatsApp">${ICON.wa}</a>
 <script src="/assets/js/main.js?v=${ASSET_V}" defer><\/script>
 ${BEACON}
+${COUNTER}
 </body>
 </html>`;
 }
@@ -3367,6 +3401,12 @@ var index_default = {
         url2.searchParams.delete("nostats");
         return new Response(null, { status: 302, headers: { location: url2.pathname + url2.search, "set-cookie": ns === "1" ? NOSTATS_COOKIE : "nostats=; Path=/; Max-Age=0", "cache-control": "no-store" } });
       }
+      if (p === "/api/hit") {
+        if (req.method !== "POST") return new Response(null, { status: 405 });
+        const info = await readHit(req, url2);
+        if (info && !isInternal(req) && route(await getContent(env, ctx), info.path)) ctx.waitUntil(recordHit(env, req, info));
+        return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+      }
       if (p.startsWith("/api/")) return await handleApi(req, env, url2);
       if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
       const media = await serveMedia(env, p, ctx, req);
@@ -3392,11 +3432,10 @@ var index_default = {
       const page = route(c, p);
       const strip = (s) => {
         if (!isInternal(req)) return s;
-        s = s.split(BEACON).join("");
+        s = s.split(BEACON).join("").split(COUNTER).join("");
         const a = s.indexOf(GTAG_START), b = s.indexOf(GTAG_END);
         return a >= 0 && b > a ? s.slice(0, a) + s.slice(b + GTAG_END.length) : s;
       };
-      if (page && req.method === "GET" && !isInternal(req)) ctx.waitUntil(recordHit(env, req, url2));
       return page ? html(strip(page)) : html(strip(notFound(c)), 404);
     } catch (err) {
       if (p.startsWith("/api/")) return json({ error: "server_error" }, 500);
