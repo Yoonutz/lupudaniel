@@ -1161,6 +1161,78 @@ var post_photos_default = {
   }
 };
 
+// src/worker/blogbot.js
+var DEFAULT_BLOG_PROMPT = `E\u0219ti Dan (Dan C\u0103pitan de Plai), fotograf de nun\u021Bi, botezuri \u0219i \u0219edin\u021Be foto din Bra\u0219ov. Scrii un articol de blog pornind de la un eveniment din portofoliu.
+
+TON
+- Casual, ca \u0219i cum poveste\u0219ti unui prieten la o cafea. Nici siropos, nici prea formal.
+- Te adresezi cititorilor cu \u201Evoi\u201D (niciodat\u0103 \u201Etu\u201D sau \u201Edumneavoastr\u0103\u201D).
+- Paragrafe scurte (1\u20133 propozi\u021Bii). Pu\u021Bin umor e binevenit. Emoji rar (maxim 1\u20132): \u{1F90D} \u{1F4F8} \u2728
+- Fiecare articol trebuie s\u0103 sune diferit de celelalte: alte \xEEnceputuri, alte formul\u0103ri, alt\u0103 structur\u0103. F\u0103r\u0103 cli\u0219ee (\u201Eziua cea mare\u201D, \u201Emomente de neuitat\u201D, \u201Epove\u0219ti de iubire\u201D).
+
+CON\u021AINUT
+- Porne\u0219te de la evenimentul ales (nume, loc, ora\u0219, tipul evenimentului) \u0219i de la nota mea, dac\u0103 am scris una.
+- D\u0103 cititorilor ceva util: un sfat, o idee, o gre\u0219eal\u0103 de evitat, ce s\u0103 \xEEntrebe fotograful.
+- Nu inventa detalii pe care nu le \u0219tii (ce s-a \xEEnt\xE2mplat la eveniment, vremea, meniul). Dac\u0103 nu \u0219tii, scrie general.
+- F\u0103r\u0103 pre\u021Buri.
+- La final, o \xEEntrebare sau o invita\u021Bie scurt\u0103 s\u0103-mi scrie.
+
+SEO
+- Titlu clar, cu tipul evenimentului \u0219i ora\u0219ul (ex. \u201E... \xEEn Bra\u0219ov\u201D).
+- 2\u20134 subtitluri care \xEEncep cu \u201E## \u201D.
+- Lungime: 400\u2013700 de cuvinte.
+- Un link spre albumul evenimentului.
+
+POZE
+- Alege 4\u20136 poze din albumul evenimentului, diferite \xEEntre ele (portrete, detalii, atmosfer\u0103).
+- Fiecare poz\u0103 are un text alternativ scurt care spune ce se vede \xEEn ea.
+
+LIMBI
+- Scrie articolul \xEEn rom\xE2n\u0103, apoi aceea\u0219i idee \xEEn englez\u0103 (traducere natural\u0103, nu cuv\xE2nt cu cuv\xE2nt).`;
+var SAMPLE_NOTE = "Vreau un articol despre cum s\u0103 alegi loca\u021Bia pentru o \u0219edin\u021B\u0103 de cuplu acas\u0103. Pune accent pe lumina de la fereastr\u0103 \u0219i pe faptul c\u0103 nu trebuie s\u0103 \u0219tii s\u0103 pozezi.";
+var enc = new TextEncoder();
+async function sha256(s) {
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function botAllowed(req, env) {
+  const m = String(req.headers.get("authorization") || "").match(/^Bearer\s+(\S{32,200})$/);
+  if (!m) return false;
+  const key = await env.CONTENT.get("bot:key");
+  if (!key || key.length < 32) return false;
+  return await sha256(m[1]) === await sha256(key);
+}
+function blogQueue(c, site) {
+  const prompt = String(c.blog_prompt || "").trim() || DEFAULT_BLOG_PROMPT;
+  const cats = c.categories && c.categories.ro || {};
+  const jobs = (c.events || []).filter((ev) => ev.blog && ev.blog.on).map((ev) => ({
+    eventId: ev.id,
+    note: ev.blog.note || "",
+    event: {
+      title: ev.title,
+      date: ev.date,
+      intro: ev.intro,
+      kind: cats[ev.cat] || ev.cat,
+      names: ev.names,
+      city: ev.city,
+      venue: ev.venue,
+      url: `${site}/portofoliu/${ev.slug}/`,
+      path: `/portofoliu/${ev.slug}/`,
+      cover: ev.cover || ev.photos[0] || "",
+      photos: ev.photos
+    }
+  }));
+  const posts = (c.posts || []).map((p) => ({
+    title: p.title && p.title.ro,
+    slug: p.slug,
+    date: p.date,
+    opening: (p.body && p.body.ro || []).find((s) => s && !/^(##|!\[)/.test(s)) || ""
+  }));
+  return { prompt, jobs, posts, rules: {
+    body: "body.ro / body.en = list of paragraphs. '## ' starts a subheading. Links: [text](/path). No photo markup in body: photos go in photos[] + photoAlt.",
+    photos: "Use only paths from event.photos (/media/<24 hex>.jpg). cover = one of them."
+  } };
+}
+
 // src/worker/photoseo.js
 var slugify = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 var KIND = {
@@ -1250,7 +1322,7 @@ function withXmp(buf, xml) {
 var SITE = { name: "Dan C\u0103pitan de Plai", url: "https://dancapitandeplai.ro" };
 var SESSION_TTL = 24 * 3600;
 var MAX_IMAGE = 8 * 1024 * 1024;
-var enc = new TextEncoder();
+var enc2 = new TextEncoder();
 var hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 var randomToken = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 var json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
@@ -1375,10 +1447,10 @@ function cookie(req, name) {
 async function hmac(env, msg) {
   const secret = env.SESSION_SECRET || env.MOCK_LOGIN_KEY || env.ADMIN_KEY;
   if (!secret) throw new Error("no_session_secret");
-  const key = await crypto.subtle.importKey("raw", enc.encode(String(secret)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return hex(await crypto.subtle.sign("HMAC", key, enc.encode(msg)));
+  const key = await crypto.subtle.importKey("raw", enc2.encode(String(secret)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, enc2.encode(msg)));
 }
-var sha256 = async (s) => hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+var sha2562 = async (s) => hex(await crypto.subtle.digest("SHA-256", enc2.encode(s)));
 async function session(req, env) {
   const sid = cookie(req, "sid");
   const m = sid && sid.match(/^(\d{1,16})\.(\d{1,2})\.([0-9a-f]{64})$/);
@@ -1448,10 +1520,10 @@ async function verifyLink(req, env) {
 }
 async function quickLogin(req, env) {
   const body = await readJson(req, 1e3).catch(() => ({}));
-  const given = await sha256(String(body.key || ""));
+  const given = await sha2562(String(body.key || ""));
   const want = String(env.ADMIN_KEY || ""), dev = String(env.DEV_LOGIN_KEY || "");
-  if (want && given === await sha256(want)) return startSession(env, adminEmails(env)[0]);
-  if (dev.length >= 32 && given === await sha256(dev)) {
+  if (want && given === await sha2562(want)) return startSession(env, adminEmails(env)[0]);
+  if (dev.length >= 32 && given === await sha2562(dev)) {
     const list2 = adminEmails(env), who = list2.includes("ionut.filea@gmail.com") ? "ionut.filea@gmail.com" : list2[0];
     return startSession(env, who);
   }
@@ -1495,8 +1567,15 @@ function postPhotos(p) {
   for (const s of photos) if (given[s]) alt[s] = bi(given[s], 200);
   return { photos, photoAlt: alt };
 }
+var byId = (arr) => new Map((Array.isArray(arr) ? arr : []).map((x2) => [x2 && x2.id, x2]));
+function blogFlag(ev, old) {
+  const b = ev.blog && typeof ev.blog === "object" ? ev.blog : old && old.blog || {};
+  const done = old && old.blog && old.blog.done;
+  return { on: b.on === true, note: str(b.note, 1e3), ...done ? { done } : {} };
+}
 function cleanContent(c, base) {
   const out = { ...base };
+  const oldEvents = byId(base.events), oldPosts = byId(base.posts);
   if (c.hero) out.hero = {
     desktop: imgList(c.hero.desktop, 40),
     mobile: imgList(c.hero.mobile, 40),
@@ -1519,7 +1598,8 @@ function cleanContent(c, base) {
     video: videoEmbed(ev.video) ? url(ev.video) : "",
     title: bi(ev.title, 140),
     date: bi(ev.date, 60),
-    intro: bi(ev.intro, 600)
+    intro: bi(ev.intro, 600),
+    blog: blogFlag(ev, oldEvents.get(str(ev.id, 40)))
   })));
   if (c.posts) out.posts = uniqueSlugs(list(c.posts, 300).map((p) => ({
     id: str(p.id, 40) || randomToken().slice(0, 12),
@@ -1531,7 +1611,8 @@ function cleanContent(c, base) {
     body: biList(p.body, 4e3, 60),
     // Photos shown between the paragraphs. An admin tab from before this field existed sends
     // no list: leave it out then, so the default photos are not lost.
-    ...Array.isArray(p.photos) ? postPhotos(p) : {}
+    ...Array.isArray(p.photos) ? postPhotos(p) : {},
+    ...(oldPosts.get(str(p.id, 40)) || {}).auto ? { auto: oldPosts.get(str(p.id, 40)).auto } : {}
   })));
   if (c.tiles) out.tiles = list(base.tiles, 10).map((t2) => {
     const m = list(c.tiles, 10).find((x2) => x2 && x2.key === t2.key);
@@ -1552,6 +1633,7 @@ function cleanContent(c, base) {
     const tl = (v) => list(v, 30).map((x2) => ({ img: imgRef(x2 && x2.img), quote: str(x2 && x2.quote, 800), who: str(x2 && x2.who, 120) })).filter((x2) => x2.quote);
     out.testimonials = { ro: tl(c.testimonials.ro), en: tl(c.testimonials.en) };
   }
+  if (typeof c.blog_prompt === "string") out.blog_prompt = c.blog_prompt.trim() === DEFAULT_BLOG_PROMPT.trim() ? "" : str(c.blog_prompt, 12e3);
   if (c.faq) out.faq = list(c.faq, 100).map((f) => ({ q: bi(f.q, 300), a: bi(f.a, 2e3) }));
   if (c.contact) out.contact = {
     phone: str(c.contact.phone, 40),
@@ -1570,7 +1652,20 @@ function usedImages(c) {
   const s = JSON.stringify(c);
   return new Set((s.match(/\/media\/[0-9a-f]{24}\.jpg/g) || []).map((x2) => x2.slice(7, 31)));
 }
-async function saveContent(req, env) {
+function keepBotWork(next, saved, loaded) {
+  if (!saved || !loaded) return next;
+  const newer = (x2) => x2 && x2.at && x2.at > loaded;
+  if (Array.isArray(next.events)) {
+    for (const ev of next.events) if (ev.blog && newer(ev.blog.done)) ev.blog.on = false;
+  }
+  if (Array.isArray(next.posts) && Array.isArray(saved.posts)) {
+    const have = new Set(next.posts.map((p) => p.id));
+    const lost = saved.posts.filter((p) => p && newer(p.auto) && !have.has(p.id));
+    if (lost.length) next.posts = [...lost, ...next.posts];
+  }
+  return next;
+}
+async function saveContent(req, env, url2) {
   let body;
   try {
     body = await readJson(req, 2e6);
@@ -1578,7 +1673,7 @@ async function saveContent(req, env) {
     return json({ error: "bad_request" }, 400);
   }
   const saved = await env.CONTENT.get("site", "json");
-  const next = cleanContent(body, saved ? { ...seed_default, ...saved } : seed_default);
+  const next = keepBotWork(cleanContent(body, saved ? { ...seed_default, ...saved } : seed_default), saved, +url2.searchParams.get("loaded") || 0);
   await env.CONTENT.put("site", JSON.stringify(next));
   await forgetContent();
   const keep = usedImages(next), old = Date.now() - 24 * 3600 * 1e3;
@@ -1692,7 +1787,7 @@ async function storageStats(env) {
   for (const n of Object.keys(known)) if (!names.has(n)) delete known[n];
   if (batch.length) await env.CONTENT.put("sizes", JSON.stringify(known));
   const site = await env.CONTENT.get("site");
-  let bytes = site ? enc.encode(site).byteLength : 0, photoBytes = 0;
+  let bytes = site ? enc2.encode(site).byteLength : 0, photoBytes = 0;
   for (const k of keys) photoBytes += k.metadata && k.metadata.size || known[k.name] || 0;
   bytes += photoBytes;
   const photos = keys.filter((k) => !k.name.endsWith("-s")).length;
@@ -1952,6 +2047,49 @@ async function analytics(env, params) {
   });
   return json(data);
 }
+async function botQueue(env) {
+  await forgetContent();
+  return json(blogQueue(await getContent(env), SITE.url));
+}
+async function botPublish(req, env) {
+  let b;
+  try {
+    b = await readJson(req, 3e5);
+  } catch {
+    return json({ error: "bad_request" }, 400);
+  }
+  const saved = await env.CONTENT.get("site", "json");
+  const base = saved ? { ...seed_default, ...saved } : seed_default;
+  const events = Array.isArray(base.events) ? base.events : [];
+  const ev = events.find((e2) => e2 && e2.id === String(b.eventId || ""));
+  if (!ev) return json({ error: "no_event" }, 404);
+  if (!ev.blog || !ev.blog.on) return json({ error: "not_requested" }, 409);
+  const p = b.post || {}, body = p.body || {};
+  const allowed = new Set([...ev.photos || [], ev.cover].filter(Boolean));
+  const photos = (Array.isArray(p.photos) ? p.photos : []).filter((s) => allowed.has(s));
+  const isText = (x2) => Array.isArray(x2) && x2.some((s) => String(s || "").trim().length > 40);
+  if (!p.title || !String(p.title.ro || "").trim() || !String(p.title.en || "").trim() || !isText(body.ro) || !isText(body.en))
+    return json({ error: "bad_post", need: "post.title.ro, post.title.en, post.body.ro[], post.body.en[]" }, 400);
+  const at = Date.now(), id = randomToken().slice(0, 12);
+  const draft = {
+    id,
+    slug: str(p.slug, 80),
+    cover: allowed.has(p.cover) ? p.cover : photos[0] || ev.cover || "",
+    date: new Date(at).toISOString().slice(0, 10),
+    title: p.title,
+    excerpt: p.excerpt || {},
+    body,
+    photos,
+    photoAlt: p.photoAlt || {}
+  };
+  const next = cleanContent({ posts: [draft, ...base.posts || []] }, base);
+  const post2 = next.posts.find((x2) => x2.id === id);
+  post2.auto = { eventId: ev.id, at };
+  next.events = events.map((e2) => e2.id === ev.id ? { ...e2, blog: { on: false, note: e2.blog && e2.blog.note || "", done: { at, postId: id, slug: post2.slug } } } : e2);
+  await env.CONTENT.put("site", JSON.stringify(next));
+  await forgetContent();
+  return json({ ok: true, url: `${SITE.url}/blog/${post2.slug}/`, slug: post2.slug, id });
+}
 async function handleApi(req, env, url2) {
   const p = url2.pathname, m = req.method;
   if (m === "POST" && p === "/api/auth/login") return quickLogin(req, env);
@@ -1959,11 +2097,17 @@ async function handleApi(req, env, url2) {
   if (m === "POST" && p === "/api/auth/verify") return verifyLink(req, env);
   if (m === "POST" && p === "/api/auth/logout") return logout();
   if (m === "GET" && p === "/api/content/public") return json(await getContent(env));
+  if (p === "/api/bot/blog") {
+    if (!await botAllowed(req, env)) return json({ error: "unauthorized" }, 401);
+    if (m === "GET") return botQueue(env);
+    if (m === "POST") return botPublish(req, env);
+    return json({ error: "not_found" }, 404);
+  }
   const s = await session(req, env);
   if (!s) return json({ error: "unauthorized" }, 401);
   if (m !== "GET" && req.headers.get("x-admin") !== "1") return json({ error: "forbidden" }, 403);
   if (m === "GET" && p === "/api/auth/me") return json({ email: s.email }, 200, { "set-cookie": NOSTATS_COOKIE });
-  if (m === "GET" && p === "/api/content") return json(await getContent(env));
+  if (m === "GET" && p === "/api/content") return json({ ...await getContent(env), _at: Date.now(), _blogDefault: DEFAULT_BLOG_PROMPT, _sampleNote: SAMPLE_NOTE });
   if (m === "GET" && p === "/api/storage") return storage(env, url2.searchParams);
   if (m === "GET" && p === "/api/analytics") return analytics(env, url2.searchParams);
   if (m === "GET" && p === "/api/google") return googleStats(env, url2.searchParams, json).catch((e2) => {
@@ -1972,7 +2116,7 @@ async function handleApi(req, env, url2) {
   });
   if (m === "PUT" && p === "/api/content") {
     await forgetStorage();
-    return saveContent(req, env);
+    return saveContent(req, env, url2);
   }
   if (m === "POST" && p === "/api/media") return uploadMedia(req, env, url2.searchParams);
   if (m === "POST" && p === "/api/media/import") return importMedia(req, env);

@@ -266,3 +266,19 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
 .hero-slot .thumbs.portrait .thumb { aspect-ratio: 9 / 16; max-width: 160px; }
 .slot-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 @media (max-width: 600px) { .hero-slots { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; } .slot-acts .btn { flex: 1 1 100%; } }
+
+/* Blog post from an event (Claude) + instructions for Claude */
+.blog-req.is-on { border-color: var(--accent); background: var(--accent-bg); }
+.check-row { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; margin-bottom: 16px; }
+.check-row input { width: 24px; height: 24px; flex: none; margin: 2px 0 0; accent-color: var(--accent); }
+.check-row span { display: grid; gap: 4px; }
+.check-row small { color: var(--soft); font-size: 13px; }
+.blog-req .hint .btn { margin-left: 6px; min-height: 36px; padding: 6px 12px; }
+.blog-req .hint a { color: var(--accent); font-weight: 600; }
+.blog-prompt-panel summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.blog-prompt-panel summary::-webkit-details-marker { display: none; }
+.blog-prompt-panel summary::before { content: "▸"; color: var(--accent); }
+.blog-prompt-panel[open] summary::before { content: "▾"; }
+.blog-prompt-panel summary h2 { font-size: 17px; margin: 0; }
+.blog-prompt-panel[open] summary { margin-bottom: 12px; }
+textarea.blog-prompt { min-height: 420px; font-size: 16px; line-height: 1.5; }

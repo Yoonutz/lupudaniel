@@ -4,6 +4,7 @@ import { googleStats } from "./google.js";
 import SEED from "./seed.json";
 import POSTS_V2 from "./posts-v2.json";
 import POST_PHOTOS from "./post-photos.json";
+import { DEFAULT_BLOG_PROMPT, SAMPLE_NOTE, botAllowed, blogQueue } from "./blogbot.js";
 import { photoSrc, photoXmp, withXmp, indexAlbums, albumSlug } from "./photoseo.js";
 const SITE = { name: "Dan Căpitan de Plai", url: "https://dancapitandeplai.ro" }; // same as render.js
 const SESSION_TTL = 24 * 3600; // Dan logs in once a day
@@ -302,8 +303,19 @@ function postPhotos(p) {
   return { photos, photoAlt: alt };
 }
 
+// What the server alone sets on an event / post (a blog post made by Claude). Taken from the
+// saved copy, never from the admin, so an old admin tab cannot undo it.
+const byId = arr => new Map((Array.isArray(arr) ? arr : []).map(x => [x && x.id, x]));
+function blogFlag(ev, old) {
+  // An admin tab from before this field existed sends no blog: keep the saved one then
+  const b = ev.blog && typeof ev.blog === "object" ? ev.blog : (old && old.blog) || {};
+  const done = old && old.blog && old.blog.done;
+  return { on: b.on === true, note: str(b.note, 1000), ...(done ? { done } : {}) };
+}
+
 export function cleanContent(c, base) {
   const out = { ...base };
+  const oldEvents = byId(base.events), oldPosts = byId(base.posts);
   if (c.hero) out.hero = {
     desktop: imgList(c.hero.desktop, 40), mobile: imgList(c.hero.mobile, 40),
     interval: Math.min(20, Math.max(5, Math.round(+c.hero.interval) || 5)),
@@ -318,6 +330,7 @@ export function cleanContent(c, base) {
     cover: imgRef(ev.cover), photos: imgList(ev.photos, 300),
     video: videoEmbed(ev.video) ? url(ev.video) : "",
     title: bi(ev.title, 140), date: bi(ev.date, 60), intro: bi(ev.intro, 600),
+    blog: blogFlag(ev, oldEvents.get(str(ev.id, 40))),
   })));
   if (c.posts) out.posts = uniqueSlugs(list(c.posts, 300).map(p => ({
     id: str(p.id, 40) || randomToken().slice(0, 12), slug: str(p.slug, 80), cover: imgRef(p.cover),
@@ -326,6 +339,7 @@ export function cleanContent(c, base) {
     // Photos shown between the paragraphs. An admin tab from before this field existed sends
     // no list: leave it out then, so the default photos are not lost.
     ...(Array.isArray(p.photos) ? postPhotos(p) : {}),
+    ...((oldPosts.get(str(p.id, 40)) || {}).auto ? { auto: oldPosts.get(str(p.id, 40)).auto } : {}),
   })));
   // Single photos on the home page: section tiles, about, profile, banner, Instagram strip
   if (c.tiles) out.tiles = list(base.tiles, 10).map(t => {
@@ -349,6 +363,9 @@ export function cleanContent(c, base) {
     const tl = v => list(v, 30).map(x => ({ img: imgRef(x && x.img), quote: str(x && x.quote, 800), who: str(x && x.who, 120) })).filter(x => x.quote);
     out.testimonials = { ro: tl(c.testimonials.ro), en: tl(c.testimonials.en) };
   }
+  // Dan's instructions for Claude's blog posts. Same as the default text = stored empty,
+  // so a later change of the default reaches him.
+  if (typeof c.blog_prompt === "string") out.blog_prompt = c.blog_prompt.trim() === DEFAULT_BLOG_PROMPT.trim() ? "" : str(c.blog_prompt, 12000);
   if (c.faq) out.faq = list(c.faq, 100).map(f => ({ q: bi(f.q, 300), a: bi(f.a, 2000) }));
   if (c.contact) out.contact = {
     phone: str(c.contact.phone, 40), email: str(c.contact.email, 120),
@@ -365,10 +382,24 @@ function usedImages(c) {
   return new Set((s.match(/\/media\/[0-9a-f]{24}\.jpg/g) || []).map(x => x.slice(7, 31)));
 }
 
-async function saveContent(req, env) {
+// An admin tab opened before Claude made a blog post does not know that post. Its save must
+// not delete the post or tick the event again. loaded = server time the tab got the content.
+function keepBotWork(next, saved, loaded) {
+  if (!saved || !loaded) return next;
+  const newer = x => x && x.at && x.at > loaded;
+  if (Array.isArray(next.events)) for (const ev of next.events) if (ev.blog && newer(ev.blog.done)) ev.blog.on = false;
+  if (Array.isArray(next.posts) && Array.isArray(saved.posts)) {
+    const have = new Set(next.posts.map(p => p.id));
+    const lost = saved.posts.filter(p => p && newer(p.auto) && !have.has(p.id));
+    if (lost.length) next.posts = [...lost, ...next.posts];
+  }
+  return next;
+}
+
+async function saveContent(req, env, url) {
   let body; try { body = await readJson(req, 2_000_000) } catch { return json({ error: "bad_request" }, 400) }
   const saved = await env.CONTENT.get("site", "json"); // fresh, not the cached copy
-  const next = cleanContent(body, saved ? { ...SEED, ...saved } : SEED);
+  const next = keepBotWork(cleanContent(body, saved ? { ...SEED, ...saved } : SEED), saved, +url.searchParams.get("loaded") || 0);
   await env.CONTENT.put("site", JSON.stringify(next));
   await forgetContent();
   // Drop uploaded images nothing points to any more, but only a day after upload: the admin
@@ -751,6 +782,38 @@ async function analytics(env, params) {
   return json(data);
 }
 
+// ---------- blog posts made by Claude (src/worker/blogbot.js) ----------
+
+async function botQueue(env) {
+  await forgetContent();
+  return json(blogQueue(await getContent(env), SITE.url)); // with the read-time fixes, as the admin sees it
+}
+async function botPublish(req, env) {
+  let b; try { b = await readJson(req, 300_000) } catch { return json({ error: "bad_request" }, 400) }
+  const saved = await env.CONTENT.get("site", "json"); // fresh, not the cached copy
+  const base = saved ? { ...SEED, ...saved } : SEED;
+  const events = Array.isArray(base.events) ? base.events : [];
+  const ev = events.find(e => e && e.id === String(b.eventId || ""));
+  if (!ev) return json({ error: "no_event" }, 404);
+  if (!ev.blog || !ev.blog.on) return json({ error: "not_requested" }, 409);
+  const p = b.post || {}, body = p.body || {};
+  const allowed = new Set([...(ev.photos || []), ev.cover].filter(Boolean));
+  const photos = (Array.isArray(p.photos) ? p.photos : []).filter(s => allowed.has(s));
+  const isText = x => Array.isArray(x) && x.some(s => String(s || "").trim().length > 40);
+  if (!p.title || !String(p.title.ro || "").trim() || !String(p.title.en || "").trim() || !isText(body.ro) || !isText(body.en))
+    return json({ error: "bad_post", need: "post.title.ro, post.title.en, post.body.ro[], post.body.en[]" }, 400);
+  const at = Date.now(), id = randomToken().slice(0, 12);
+  const draft = { id, slug: str(p.slug, 80), cover: allowed.has(p.cover) ? p.cover : (photos[0] || ev.cover || ""),
+    date: new Date(at).toISOString().slice(0, 10), title: p.title, excerpt: p.excerpt || {}, body, photos, photoAlt: p.photoAlt || {} };
+  const next = cleanContent({ posts: [draft, ...(base.posts || [])] }, base);
+  const post = next.posts.find(x => x.id === id);
+  post.auto = { eventId: ev.id, at };
+  next.events = events.map(e => e.id === ev.id ? { ...e, blog: { on: false, note: (e.blog && e.blog.note) || "", done: { at, postId: id, slug: post.slug } } } : e);
+  await env.CONTENT.put("site", JSON.stringify(next));
+  await forgetContent();
+  return json({ ok: true, url: `${SITE.url}/blog/${post.slug}/`, slug: post.slug, id });
+}
+
 // ---------- router ----------
 
 export async function handleApi(req, env, url) {
@@ -760,6 +823,12 @@ export async function handleApi(req, env, url) {
   if (m === "POST" && p === "/api/auth/verify") return verifyLink(req, env);
   if (m === "POST" && p === "/api/auth/logout") return logout();
   if (m === "GET" && p === "/api/content/public") return json(await getContent(env));
+  if (p === "/api/bot/blog") {
+    if (!(await botAllowed(req, env))) return json({ error: "unauthorized" }, 401);
+    if (m === "GET") return botQueue(env);
+    if (m === "POST") return botPublish(req, env);
+    return json({ error: "not_found" }, 404);
+  }
 
   const s = await session(req, env);
   if (!s) return json({ error: "unauthorized" }, 401);
@@ -767,11 +836,11 @@ export async function handleApi(req, env, url) {
   if (m !== "GET" && req.headers.get("x-admin") !== "1") return json({ error: "forbidden" }, 403);
 
   if (m === "GET" && p === "/api/auth/me") return json({ email: s.email }, 200, { "set-cookie": NOSTATS_COOKIE });
-  if (m === "GET" && p === "/api/content") return json(await getContent(env));
+  if (m === "GET" && p === "/api/content") return json({ ...(await getContent(env)), _at: Date.now(), _blogDefault: DEFAULT_BLOG_PROMPT, _sampleNote: SAMPLE_NOTE });
   if (m === "GET" && p === "/api/storage") return storage(env, url.searchParams);
   if (m === "GET" && p === "/api/analytics") return analytics(env, url.searchParams);
   if (m === "GET" && p === "/api/google") return googleStats(env, url.searchParams, json).catch(e => { console.error("google_failed", e); return json({ error: "google_failed" }, 502); });
-  if (m === "PUT" && p === "/api/content") { await forgetStorage(); return saveContent(req, env); }
+  if (m === "PUT" && p === "/api/content") { await forgetStorage(); return saveContent(req, env, url); }
   if (m === "POST" && p === "/api/media") return uploadMedia(req, env, url.searchParams);
   if (m === "POST" && p === "/api/media/import") return importMedia(req, env);
   return json({ error: "not_found" }, 404);

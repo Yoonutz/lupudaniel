@@ -179,7 +179,7 @@
   // ---------- state helpers ----------
   // Unsaved edits are also kept in this browser, so a closed tab or an expired session loses nothing
   var draftTimer;
-  function keepDraft() { try { localStorage.setItem('adminDraft', JSON.stringify({ at: Date.now(), content: S.content })); } catch (e) {} }
+  function keepDraft() { try { localStorage.setItem('adminDraft', JSON.stringify({ at: Date.now(), loaded: S.loaded, content: S.content })); } catch (e) {} }
   function dropDraft() { clearTimeout(draftTimer); try { localStorage.removeItem('adminDraft'); } catch (e) {} }
   function readDraft() { try { return JSON.parse(localStorage.getItem('adminDraft') || 'null'); } catch (e) { return null; } }
   // Every change saves itself (and goes live) a moment after you stop typing or clicking
@@ -220,7 +220,7 @@
     if (S.saving) { S.again = true; return; }
     S.saving = true; S.again = false; updateStatus();
     var ver = S.ver;
-    api('PUT', '/api/content', S.content).then(function (d) {
+    api('PUT', '/api/content?loaded=' + (S.loaded || 0), S.content).then(function (d) {
       S.saving = false;
       // Keep what is on screen (you may be typing); only take the slugs the server made for new pages
       ['events', 'posts'].forEach(function (k) {
@@ -460,6 +460,7 @@
           bilingual('Data (ex. Septembrie 2026)', ev, 'date'),
           bilingual('Descriere scurtă', ev, 'intro', { area: true })),
         videoPanel(ev),
+        blogRequestPanel(ev),
         h('div', { class: 'panel' },
           h('div', { class: 'panel-head' }, h('h2', { text: 'Poze (' + ev.photos.length + ')' })),
           h('p', { class: 'hint', text: 'Apasă ★ ca să alegi coperta din portofoliu.' }),
@@ -470,7 +471,7 @@
     return h('div', { class: 'panel' },
       h('div', { class: 'panel-head' }, h('h2', { text: 'Evenimente (' + c.events.length + ')' }),
         h('button', { class: 'btn btn-primary btn-sm', onclick: function () {
-          c.events.unshift({ id: uid(), slug: '', cat: Object.keys(cats)[0], venue: '', names: '', city: '', cover: '', photos: [], title: { ro: '', en: '' }, date: { ro: '', en: '' }, intro: { ro: '', en: '' }, video: '' });
+          c.events.unshift({ id: uid(), slug: '', cat: Object.keys(cats)[0], venue: '', names: '', city: '', cover: '', photos: [], title: { ro: '', en: '' }, date: { ro: '', en: '' }, intro: { ro: '', en: '' }, video: '', blog: { on: false, note: '' } });
           S.edit = 0; markDirty(); render();
         } }, '+ Eveniment nou')),
       h('p', { class: 'hint', text: 'Fiecare eveniment are pagina lui. Ordinea de aici e ordinea de pe site.' }),
@@ -549,7 +550,7 @@
         h('button', { class: 'btn btn-danger', onclick: function () { removeAt(c.posts, S.edit, { title: 'Ștergi articolul?', img: p.cover }, function () { S.edit = null; }); } }, 'Șterge articolul'),
       ];
     }
-    return h('div', { class: 'panel' },
+    return [blogPromptPanel(c), h('div', { class: 'panel' },
       h('div', { class: 'panel-head' }, h('h2', { text: 'Articole (' + c.posts.length + ')' }),
         h('button', { class: 'btn btn-primary btn-sm', onclick: function () {
           c.posts.unshift({ id: uid(), slug: '', cover: '', date: new Date().toISOString().slice(0, 10), title: { ro: '', en: '' }, excerpt: { ro: '', en: '' }, body: { ro: [], en: [] }, photos: [], photoAlt: {} });
@@ -558,9 +559,50 @@
       h('div', { class: 'items' }, c.posts.map(function (p, i) {
         return h('div', { class: 'item' },
           h('img', { src: small(p.cover || '/assets/img/favicon.svg'), alt: '' }),
-          h('div', { class: 'meta' }, h('strong', { text: p.title.ro || '(fără titlu)' }), h('small', { text: p.date })),
+          h('div', { class: 'meta' }, h('strong', { text: p.title.ro || '(fără titlu)' }), h('small', { text: p.date + (p.auto ? ' · scris de Claude' : '') })),
           h('div', { class: 'acts' }, h('button', { class: 'btn btn-sm', onclick: function () { S.edit = i; render(); window.scrollTo(0, 0); } }, 'Editează')));
-      })));
+      }))) ];
+  }
+
+  // ---------- blog posts written by Claude from an event (Dan, 2026-12-19) ----------
+  // Tick on an event = Claude writes a blog post from it in the next daily run (08:47),
+  // following the instructions from the Blog tab. Note = direction and subject (optional).
+  function blogRequestPanel(ev) {
+    var b = ev.blog = ev.blog || { on: false, note: '' };
+    var done = b.done, post = done && (S.content.posts || []).filter(function (p) { return p.id === done.postId; })[0];
+    var box = h('input', { type: 'checkbox', class: 'blog-check' });
+    box.checked = !!b.on;
+    box.addEventListener('change', function () { b.on = box.checked; markDirty(); saveNow(); render(); });
+    var note = h('textarea', { class: 'blog-note', rows: 4, placeholder: 'Ex.: ' + (S.sampleNote || '') });
+    note.value = b.note || '';
+    note.addEventListener('input', function () { b.note = note.value; markDirty(); });
+    var sample = b.note ? null : h('button', { type: 'button', class: 'btn btn-sm', onclick: function () { b.note = S.sampleNote; note.value = b.note; markDirty(); } }, 'Pune exemplul');
+    return h('div', { class: 'panel blog-req' + (b.on ? ' is-on' : '') },
+      h('div', { class: 'panel-head' }, h('h2', { text: 'Articol de blog din acest eveniment' })),
+      h('label', { class: 'check-row' }, box, h('span', null, h('strong', { text: 'Da, Claude să scrie un articol de blog din acest eveniment' }),
+        h('small', { text: b.on ? '✓ În așteptare. Claude îl scrie în fiecare dimineață la 08:47 și îl publică singur pe blog.' : 'Bifează și articolul apare pe blog a doua zi dimineață (la 08:47).' }))),
+      h('label', { class: 'f' }, h('span', null, 'Direcția și subiectul articolului', h('em', { text: 'opțional' })), note),
+      h('p', { class: 'hint' }, 'Scrie pe scurt ce vrei: subiectul, ce să sublinieze, cui se adresează. Gol = Claude alege singur un subiect potrivit. ', sample),
+      done ? h('p', { class: 'hint ok' }, '✓ Articol scris de Claude pe ' + new Date(done.at).toLocaleDateString('ro-RO') + ': ',
+        h('a', { href: '/blog/' + ((post && post.slug) || done.slug) + '/', target: '_blank' }, (post && post.title.ro) || 'vezi articolul'),
+        '. Bifează din nou pentru încă un articol.') : null);
+  }
+  function blogPromptPanel(c) {
+    if (typeof c.blog_prompt !== 'string') c.blog_prompt = '';
+    var ta = h('textarea', { class: 'tall blog-prompt' });
+    ta.value = c.blog_prompt || S.blogDefault;
+    ta.addEventListener('input', function () { c.blog_prompt = ta.value; markDirty(); });
+    var own = c.blog_prompt && c.blog_prompt.trim() !== String(S.blogDefault).trim();
+    var det = h('details', { class: 'panel blog-prompt-panel', open: S.promptOpen ? true : null });
+    det.addEventListener('toggle', function () { S.promptOpen = det.open; });
+    return add(det, [
+      h('summary', null, h('h2', { text: 'Instrucțiuni pentru Claude (articole din evenimente)' })),
+      h('p', { class: 'hint', text: 'Claude citește acest text înainte de fiecare articol scris dintr-un eveniment bifat în Portofoliu. Schimbă ce vrei: tonul, lungimea, ce să evite, câte poze. Scrie simplu, ca și cum i-ai explica unui coleg. Textul de mai jos este un exemplu bun de pornire.' }),
+      ta,
+      h('div', { class: 'row-tools' },
+        own ? h('button', { class: 'btn btn-sm', onclick: function () {
+          askDelete({ title: 'Revii la textul inițial?', text: 'Textul tău se înlocuiește cu exemplul inițial.', ok: 'Da, revino' }, function () { c.blog_prompt = ''; markDirty(); render(); });
+        } }, 'Revino la textul inițial') : h('small', { class: 'hint', text: 'Acum: textul inițial.' }))]), det;
   }
 
   // Photos inside a blog post: picked from the albums or uploaded. The site spreads them
@@ -1059,8 +1101,11 @@
     history.replaceState(null, '', '/admin/');
     return Promise.all([api('GET', '/api/auth/me'), api('GET', '/api/content')]).then(function (r) {
       S.email = r[0].email; S.content = r[1]; S.dirty = false;
+      // Server time of this copy (an older copy must not undo Claude's blog posts) + texts for the Blog tab
+      S.loaded = r[1]._at; S.blogDefault = r[1]._blogDefault || ''; S.sampleNote = r[1]._sampleNote || '';
+      delete r[1]._at; delete r[1]._blogDefault; delete r[1]._sampleNote;
       var d = readDraft();
-      if (d && d.content && d.content.hero && JSON.stringify(d.content) !== JSON.stringify(r[1])) { S.content = d.content; render(); markDirty(); saveNow(); toast('Am recuperat modificările nesalvate și le-am salvat.'); }
+      if (d && d.content && d.content.hero && JSON.stringify(d.content) !== JSON.stringify(r[1])) { S.content = d.content; S.loaded = d.loaded || 0; render(); markDirty(); saveNow(); toast('Am recuperat modificările nesalvate și le-am salvat.'); }
       else { if (d) dropDraft(); render(); }
       loadStorage();
     });
