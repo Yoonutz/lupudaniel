@@ -330,6 +330,12 @@
     });
   }
 
+  // Same drag and drop for a list of rows (portfolio events, Dan 2026-12-19)
+  function sortableList(box, list) {
+    sortable(box, list);
+    return box;
+  }
+
   // ---------- tabs ----------
   function heroTab() {
     var c = S.content;
@@ -474,16 +480,15 @@
           c.events.unshift({ id: uid(), slug: '', cat: Object.keys(cats)[0], venue: '', names: '', city: '', cover: '', photos: [], title: { ro: '', en: '' }, date: { ro: '', en: '' }, intro: { ro: '', en: '' }, video: '', blog: { on: false, note: '' } });
           S.edit = 0; markDirty(); render();
         } }, '+ Eveniment nou')),
-      h('p', { class: 'hint', text: 'Fiecare eveniment are pagina lui. Ordinea de aici e ordinea de pe site.' }),
-      h('div', { class: 'items' }, c.events.map(function (ev, i) {
-        return h('div', { class: 'item' },
+      h('p', { class: 'hint', text: 'Trage un eveniment ca să-i schimbi locul. Ordinea de aici e ordinea de pe site.' }),
+      sortableList(h('div', { class: 'items' }, c.events.map(function (ev, i) {
+        return h('div', { class: 'item sortable' },
+          h('span', { class: 'grip', 'aria-hidden': 'true', text: '⠿' }),
           h('img', { src: small(ev.cover || ev.photos[0] || '/assets/img/favicon.svg'), alt: '' }),
           h('div', { class: 'meta' }, h('strong', { text: ev.title.ro || '(fără titlu)' }), h('small', { text: (cats[ev.cat] || '') + ' · ' + ev.photos.length + ' poze' })),
           h('div', { class: 'acts' },
-            h('button', { class: 'btn btn-sm', 'aria-label': 'Mută sus', onclick: function () { move(c.events, i, -1); } }, '↑'),
-            h('button', { class: 'btn btn-sm', 'aria-label': 'Mută jos', onclick: function () { move(c.events, i, 1); } }, '↓'),
             h('button', { class: 'btn btn-sm', onclick: function () { S.edit = i; render(); window.scrollTo(0, 0); } }, 'Editează')));
-      })));
+      })), c.events));
   }
 
   // Big header photo of an inner page (Dan, 2026-12-18). One photo for computers, one for
