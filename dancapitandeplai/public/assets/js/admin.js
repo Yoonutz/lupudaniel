@@ -559,7 +559,7 @@
       h('div', { class: 'items' }, c.posts.map(function (p, i) {
         return h('div', { class: 'item' },
           h('img', { src: small(p.cover || '/assets/img/favicon.svg'), alt: '' }),
-          h('div', { class: 'meta' }, h('strong', { text: p.title.ro || '(fără titlu)' }), h('small', { text: p.date + (p.auto ? ' · scris de Claude' : '') })),
+          h('div', { class: 'meta' }, h('strong', { text: p.title.ro || '(fără titlu)' }), h('small', { text: p.date + (p.auto ? ' · auto' : '') })),
           h('div', { class: 'acts' }, h('button', { class: 'btn btn-sm', onclick: function () { S.edit = i; render(); window.scrollTo(0, 0); } }, 'Editează')));
       }))) ];
   }
@@ -576,16 +576,15 @@
     var note = h('textarea', { class: 'blog-note', rows: 4, placeholder: 'Ex.: ' + (S.sampleNote || '') });
     note.value = b.note || '';
     note.addEventListener('input', function () { b.note = note.value; markDirty(); });
-    var sample = b.note ? null : h('button', { type: 'button', class: 'btn btn-sm', onclick: function () { b.note = S.sampleNote; note.value = b.note; markDirty(); } }, 'Pune exemplul');
+    var sample = b.note ? null : h('button', { type: 'button', class: 'btn btn-sm', onclick: function () { b.note = S.sampleNote; note.value = b.note; markDirty(); } }, 'Exemplu');
     return h('div', { class: 'panel blog-req' + (b.on ? ' is-on' : '') },
-      h('div', { class: 'panel-head' }, h('h2', { text: 'Articol de blog din acest eveniment' })),
-      h('label', { class: 'check-row' }, box, h('span', null, h('strong', { text: 'Da, Claude să scrie un articol de blog din acest eveniment' }),
-        h('small', { text: b.on ? '✓ În așteptare. Claude îl scrie în fiecare dimineață la 08:47 și îl publică singur pe blog.' : 'Bifează și articolul apare pe blog a doua zi dimineață (la 08:47).' }))),
-      h('label', { class: 'f' }, h('span', null, 'Direcția și subiectul articolului', h('em', { text: 'opțional' })), note),
-      h('p', { class: 'hint' }, 'Scrie pe scurt ce vrei: subiectul, ce să sublinieze, cui se adresează. Gol = Claude alege singur un subiect potrivit. ', sample),
-      done ? h('p', { class: 'hint ok' }, '✓ Articol scris de Claude pe ' + new Date(done.at).toLocaleDateString('ro-RO') + ': ',
-        h('a', { href: '/blog/' + ((post && post.slug) || done.slug) + '/', target: '_blank' }, (post && post.title.ro) || 'vezi articolul'),
-        '. Bifează din nou pentru încă un articol.') : null);
+      h('div', { class: 'panel-head' }, h('h2', { text: 'Articol de blog' })),
+      h('label', { class: 'check-row' }, box, h('span', null, h('strong', { text: 'Generează articol din acest eveniment' }),
+        h('small', { text: b.on ? '✓ În coadă. Se publică la 08:47.' : 'Se publică automat, zilnic la 08:47.' }))),
+      h('label', { class: 'f' }, h('span', null, 'Subiect / direcție', h('em', { text: 'opțional' })), note),
+      h('p', { class: 'hint' }, 'Gol = Claude alege subiectul. ', sample),
+      done ? h('p', { class: 'hint ok' }, '✓ Publicat ' + new Date(done.at).toLocaleDateString('ro-RO') + ': ',
+        h('a', { href: '/blog/' + ((post && post.slug) || done.slug) + '/', target: '_blank' }, (post && post.title.ro) || 'articol'))  : null);
   }
   function blogPromptPanel(c) {
     if (typeof c.blog_prompt !== 'string') c.blog_prompt = '';
@@ -596,13 +595,13 @@
     var det = h('details', { class: 'panel blog-prompt-panel', open: S.promptOpen ? true : null });
     det.addEventListener('toggle', function () { S.promptOpen = det.open; });
     return add(det, [
-      h('summary', null, h('h2', { text: 'Instrucțiuni pentru Claude (articole din evenimente)' })),
-      h('p', { class: 'hint', text: 'Claude citește acest text înainte de fiecare articol scris dintr-un eveniment bifat în Portofoliu. Schimbă ce vrei: tonul, lungimea, ce să evite, câte poze. Scrie simplu, ca și cum i-ai explica unui coleg. Textul de mai jos este un exemplu bun de pornire.' }),
+      h('summary', null, h('h2', { text: 'Instrucțiuni Claude' })),
+      h('p', { class: 'hint', text: 'Claude urmează acest text la fiecare articol generat din Portofoliu.' }),
       ta,
       h('div', { class: 'row-tools' },
         own ? h('button', { class: 'btn btn-sm', onclick: function () {
-          askDelete({ title: 'Revii la textul inițial?', text: 'Textul tău se înlocuiește cu exemplul inițial.', ok: 'Da, revino' }, function () { c.blog_prompt = ''; markDirty(); render(); });
-        } }, 'Revino la textul inițial') : h('small', { class: 'hint', text: 'Acum: textul inițial.' }))]), det;
+          askDelete({ title: 'Resetezi textul?', text: 'Revine textul implicit.', ok: 'Resetează' }, function () { c.blog_prompt = ''; markDirty(); render(); });
+        } }, 'Resetează') : h('small', { class: 'hint', text: 'Text implicit.' }))]), det;
   }
 
   // Photos inside a blog post: picked from the albums or uploaded. The site spreads them
