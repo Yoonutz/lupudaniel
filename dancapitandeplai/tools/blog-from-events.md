@@ -14,8 +14,9 @@ So the run **publishes** the post on the site. It does nothing else outward.
 
 The API key is the Workers KV value `bot:key`:
 Cloudflare account `3e099d3dab808ce99a0626101a60c610`, KV namespace
-`e781b051fac8468593c5054e23f839e5`. Read it with Composio `CLOUDFLARE_MCP_EXECUTE`
-(GET `/accounts/{account}/storage/kv/namespaces/{ns}/values/bot:key`).
+`e781b051fac8468593c5054e23f839e5`. Read it with Composio `CLOUDFLARE_MCP_EXECUTE`:
+GET `/accounts/{account}/storage/kv/namespaces/{ns}/metadata/bot:key` → `result.k`
+(the plain `/values/` read comes back empty through that tool).
 Never print the key in a message, file or commit.
 No Composio / no Cloudflare access → say which tool is missing in one line, stop, write nothing.
 
