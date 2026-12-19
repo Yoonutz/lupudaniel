@@ -573,16 +573,14 @@
     var box = h('input', { type: 'checkbox', class: 'blog-check' });
     box.checked = !!b.on;
     box.addEventListener('change', function () { b.on = box.checked; markDirty(); saveNow(); render(); });
-    var note = h('textarea', { class: 'blog-note', rows: 4, placeholder: 'Ex.: ' + (S.sampleNote || '') });
+    var note = h('textarea', { class: 'blog-note', rows: 2, placeholder: 'Ex.: ' + (S.sampleNote || '') + ' Gol = Claude alege.' });
     note.value = b.note || '';
     note.addEventListener('input', function () { b.note = note.value; markDirty(); });
-    var sample = b.note ? null : h('button', { type: 'button', class: 'btn btn-sm', onclick: function () { b.note = S.sampleNote; note.value = b.note; markDirty(); } }, 'Exemplu');
     return h('div', { class: 'panel blog-req' + (b.on ? ' is-on' : '') },
       h('div', { class: 'panel-head' }, h('h2', { text: 'Articol de blog' })),
       h('label', { class: 'check-row' }, box, h('span', null, h('strong', { text: 'Generează articol din acest eveniment' }),
         h('small', { text: b.on ? '✓ În coadă. Se publică la 08:47.' : 'Se publică automat, zilnic la 08:47.' }))),
-      h('label', { class: 'f' }, h('span', null, 'Subiect / direcție', h('em', { text: 'opțional' })), note),
-      h('p', { class: 'hint' }, 'Gol = Claude alege subiectul. ', sample),
+      h('label', { class: 'f' }, h('span', null, 'Subiect (opțional)'), note),
       done ? h('p', { class: 'hint ok' }, '✓ Publicat ' + new Date(done.at).toLocaleDateString('ro-RO') + ': ',
         h('a', { href: '/blog/' + ((post && post.slug) || done.slug) + '/', target: '_blank' }, (post && post.title.ro) || 'articol'))  : null);
   }

@@ -273,7 +273,7 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
 .check-row input { width: 24px; height: 24px; flex: none; margin: 2px 0 0; accent-color: var(--accent); }
 .check-row span { display: grid; gap: 4px; }
 .check-row small { color: var(--soft); font-size: 13px; }
-.blog-req .hint .btn { margin-left: 6px; min-height: 36px; padding: 6px 12px; }
+textarea.blog-note { min-height: 64px; }
 .blog-req .hint a { color: var(--accent); font-weight: 600; }
 .blog-prompt-panel summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .blog-prompt-panel summary::-webkit-details-marker { display: none; }

@@ -1189,7 +1189,7 @@ POZE
 
 LIMBI
 - Scrie articolul \xEEn rom\xE2n\u0103, apoi aceea\u0219i idee \xEEn englez\u0103 (traducere natural\u0103, nu cuv\xE2nt cu cuv\xE2nt).`;
-var SAMPLE_NOTE = "Vreau un articol despre cum s\u0103 alegi loca\u021Bia pentru o \u0219edin\u021B\u0103 de cuplu acas\u0103. Pune accent pe lumina de la fereastr\u0103 \u0219i pe faptul c\u0103 nu trebuie s\u0103 \u0219tii s\u0103 pozezi.";
+var SAMPLE_NOTE = "\u0218edin\u021Ba acas\u0103: lumina de la fereastr\u0103.";
 var enc = new TextEncoder();
 async function sha256(s) {
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");

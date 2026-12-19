@@ -34,7 +34,7 @@ LIMBI
 - Scrie articolul în română, apoi aceeași idee în engleză (traducere naturală, nu cuvânt cu cuvânt).`;
 
 // Example of a note Dan writes on an event (shown under the note box in admin)
-export const SAMPLE_NOTE = "Vreau un articol despre cum să alegi locația pentru o ședință de cuplu acasă. Pune accent pe lumina de la fereastră și pe faptul că nu trebuie să știi să pozezi.";
+export const SAMPLE_NOTE = "Ședința acasă: lumina de la fereastră.";
 
 const enc = new TextEncoder();
 async function sha256(s) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s)))].map(b => b.toString(16).padStart(2, "0")).join(""); }
